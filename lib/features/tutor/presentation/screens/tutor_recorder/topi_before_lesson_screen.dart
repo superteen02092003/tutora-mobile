@@ -8,6 +8,7 @@ import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 import 'package:tutora/features/tutor/data/models/topi_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_student_detail_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 import 'package:tutora/features/tutor/presentation/widgets/topi_math_text.dart';
@@ -137,7 +138,10 @@ class TopiBeforeLessonScreen extends ConsumerWidget {
                 ),
               ),
               if (hasPlan)
-                _BottomBar(onRecord: () => recordFromPrep(context, ref, args)),
+                _BottomBar(
+                  onRecord: () => recordFromPrep(context, ref, args),
+                  onImport: () => importRecordingFromPrep(context, ref, args),
+                ),
             ],
           ),
         ),
@@ -154,11 +158,13 @@ String _when(DateTime d) {
       '${two(d.hour)}:${two(d.minute)}';
 }
 
-/// Chân màn: mẹo ghi âm (bóng đèn), nút "Bắt đầu ghi âm", nhắc đồng ý.
+/// Chân màn: mẹo ghi âm (bóng đèn), nút "Bắt đầu ghi âm", "Nhập file ghi
+/// âm" (file ghi bằng máy khác), nhắc đồng ý.
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.onRecord});
+  const _BottomBar({required this.onRecord, required this.onImport});
 
   final Future<void> Function() onRecord;
+  final Future<void> Function() onImport;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -205,6 +211,13 @@ class _BottomBar extends StatelessWidget {
           label: 'Bắt đầu ghi âm',
           icon: const Icon(Icons.mic_none_rounded, size: 18),
           onPressed: onRecord,
+        ),
+        const SizedBox(height: 8),
+        CanvasCta(
+          label: 'Nhập file ghi âm',
+          icon: const Icon(Icons.upload_file_rounded, size: 18),
+          secondary: true,
+          onPressed: onImport,
         ),
         const SizedBox(height: 10),
         Text(

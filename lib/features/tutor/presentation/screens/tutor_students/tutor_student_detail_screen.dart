@@ -676,31 +676,18 @@ String _range(RecorderStudentDto s) {
   return '${d(from)} – ${d(until)} · ${countScheduledLessons(s.schedule, from, until)} buổi';
 }
 
-/// Bấm ghi cho học sinh ngoài nền tảng. Chưa có đồng ý thì hỏi gia sư xác nhận
-/// trước (lưu lại vào hồ sơ), từ chối thì chặn.
-///
-/// [onBeforeStart] chạy ngay trước khi mở màn "Đang ghi" — sheet chọn buổi
-/// dùng nó để tự đóng, sau khi mọi hộp thoại (cần `ref` còn sống) đã xong.
-Future<void> startStudentRecording(
+/// Phụ huynh phải đồng ý trước khi ghi âm hoặc nhập file ghi âm: chưa có thì
+/// hiện lời đồng ý và lưu lại. Trả về học sinh đã cập nhật, null khi gia sư
+/// huỷ hoặc chưa lưu được.
+Future<RecorderStudentDto?> ensureRecordingConsent(
   BuildContext context,
   WidgetRef ref,
-  RecorderStudentDto student, {
-  VoidCallback? onBeforeStart,
-}) async {
-  final router = GoRouter.of(context);
-  if (ref.read(lessonRecordingProvider).isRecording) {
-    final target = ref.read(lessonRecordingProvider.notifier).target;
-    onBeforeStart?.call();
-    if (target != null) {
-      unawaited(router.push(AppRoutes.tutorRecording, extra: target));
-    }
-    return;
-  }
-
+  RecorderStudentDto student,
+) async {
   var s = student;
   if (!s.hasConsent || s.needsReconsent) {
     final ok = await showConsentTextDialog(context, askConfirm: true);
-    if (ok != true || !context.mounted) return;
+    if (ok != true || !context.mounted) return null;
     try {
       s = await ref
           .read(recorderDatasourceProvider)
@@ -725,9 +712,35 @@ Future<void> startStudentRecording(
           ),
         );
       }
-      return;
+      return null;
     }
   }
+  return s;
+}
+
+/// Bấm ghi cho học sinh ngoài nền tảng. Chưa có đồng ý thì hỏi gia sư xác nhận
+/// trước (lưu lại vào hồ sơ), từ chối thì chặn.
+///
+/// [onBeforeStart] chạy ngay trước khi mở màn "Đang ghi" — sheet chọn buổi
+/// dùng nó để tự đóng, sau khi mọi hộp thoại (cần `ref` còn sống) đã xong.
+Future<void> startStudentRecording(
+  BuildContext context,
+  WidgetRef ref,
+  RecorderStudentDto student, {
+  VoidCallback? onBeforeStart,
+}) async {
+  final router = GoRouter.of(context);
+  if (ref.read(lessonRecordingProvider).isRecording) {
+    final target = ref.read(lessonRecordingProvider.notifier).target;
+    onBeforeStart?.call();
+    if (target != null) {
+      unawaited(router.push(AppRoutes.tutorRecording, extra: target));
+    }
+    return;
+  }
+
+  final s = await ensureRecordingConsent(context, ref, student);
+  if (s == null || !context.mounted) return;
 
   onBeforeStart?.call();
   unawaited(

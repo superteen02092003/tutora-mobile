@@ -13,6 +13,7 @@ import 'package:tutora/features/tutor/presentation/providers/recorder_provider.d
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/report_after_send_screens.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/ai_feedback_sheet.dart';
+import 'package:tutora/features/tutor/presentation/widgets/ask_topi.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 
 /// Tham số mở màn xem báo cáo.
@@ -359,6 +360,10 @@ class _TutorReportReviewScreenState
                     ],
                     SizedBox(height: sent ? 30 : 18),
                     body,
+                    // "Dành cho bạn" + "Hỏi Topi" (canvas 2026-12-10): chỉ khi
+                    // AI viết báo cáo; tự ẩn khi Topi chưa có lỗ hổng trọng tâm.
+                    if (editable && !_manual)
+                      TutorOnlyFocusSection(lessonId: widget.args.recordingId),
                     if (editable)
                       Align(
                         alignment: Alignment.centerLeft,
@@ -369,11 +374,18 @@ class _TutorReportReviewScreenState
                             padding: const EdgeInsets.symmetric(vertical: 10),
                           ),
                           child: Text(
-                            'Xem cả tin nhắn Zalo ›',
+                            'Xem trước tin gửi phụ huynh ›',
                             style: TutorType.action(),
                           ),
                         ),
                       ),
+                    if (editable && !_manual) ...[
+                      const SizedBox(height: 6),
+                      AskTopiButton(
+                        label: 'Hỏi Topi về buổi học này',
+                        onPressed: () => openAskTopi(context),
+                      ),
+                    ],
                     // Nội dung do AI viết → cho gia sư báo sai (yêu cầu của Google Play).
                     if (s != null && ((editable && !_manual) || s.isSent)) ...[
                       const SizedBox(height: 8),
