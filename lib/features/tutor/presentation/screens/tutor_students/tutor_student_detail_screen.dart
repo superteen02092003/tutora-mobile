@@ -15,6 +15,7 @@ import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart'
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/recording_target.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_before_lesson_screen.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_chat_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_journal_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_student_form_screen.dart';
@@ -93,6 +94,22 @@ class TutorStudentDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: TutorColors.bg,
+      // "Hỏi Topi" nổi trên hồ sơ học sinh: hỏi về em qua mọi buổi; nhắc ngày trong câu hỏi
+      // ("buổi 4/12") thì Topi đọc bản ghi buổi đó. Đặt trên chân màn ghi âm.
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 150),
+        child: FloatingActionButton.extended(
+          heroTag: 'ask-topi-$studentId',
+          onPressed: () => TopiChatScreen.open(
+            context,
+            TopiChatArgs(studentId: studentId, subtitle: student.fullName),
+          ),
+          backgroundColor: TutorColors.primary,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.chat_bubble_outline_rounded),
+          label: const Text('Hỏi Topi'),
+        ),
+      ),
       body: DecoratedBox(
         decoration: TutorSurface.paper,
         child: SafeArea(
