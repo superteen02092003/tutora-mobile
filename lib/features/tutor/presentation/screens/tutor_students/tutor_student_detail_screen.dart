@@ -12,6 +12,7 @@ import 'package:tutora/features/tutor/data/models/topi_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/lesson_recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/recording_target.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_before_lesson_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
@@ -309,6 +310,9 @@ class TutorStudentDetailScreen extends ConsumerWidget {
                 onRecord: student.isDeclined
                     ? null
                     : () => startStudentRecording(context, ref, student),
+                onImport: student.isDeclined
+                    ? null
+                    : () => importRecordingForStudent(context, ref, student),
               ),
             ],
           ),
@@ -599,12 +603,18 @@ class _GapsBlock extends ConsumerWidget {
   }
 }
 
-/// Chân màn: dòng khoá "đồng ý ghi âm" và nút "Ghi âm buổi học".
+/// Chân màn: dòng khoá "đồng ý ghi âm", nút "Ghi âm buổi học" và "Nhập file
+/// ghi âm" (file ghi bằng máy khác, handoff 2026-12-10).
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.student, required this.onRecord});
+  const _BottomBar({
+    required this.student,
+    required this.onRecord,
+    required this.onImport,
+  });
 
   final RecorderStudentDto student;
   final VoidCallback? onRecord;
+  final VoidCallback? onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -658,6 +668,13 @@ class _BottomBar extends StatelessWidget {
             label: 'Ghi âm buổi học',
             icon: const Icon(Icons.mic_none_rounded, size: 18),
             onPressed: onRecord,
+          ),
+          const SizedBox(height: 8),
+          CanvasCta(
+            label: 'Nhập file ghi âm',
+            icon: const Icon(Icons.upload_file_rounded, size: 18),
+            secondary: true,
+            onPressed: onImport,
           ),
         ],
       ),

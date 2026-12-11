@@ -46,6 +46,23 @@ Future<void> importRecordingFromPrep(
     say('Mở hồ sơ học sinh rồi nhập file từ đó.');
     return;
   }
+  await importRecordingForStudent(context, ref, student);
+}
+
+/// "Nhập file ghi âm" cho một học sinh (màn hồ sơ học sinh và màn chuẩn bị).
+Future<void> importRecordingForStudent(
+  BuildContext context,
+  WidgetRef ref,
+  RecorderStudentDto student,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String m) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(m)));
+  if (ref.read(lessonRecordingProvider).isRecording) {
+    say('Đang có buổi ghi âm. Kết thúc buổi đó trước khi nhập file.');
+    return;
+  }
 
   final consented = await ensureRecordingConsent(context, ref, student);
   if (consented == null || !context.mounted) return;
@@ -116,18 +133,38 @@ Future<void> importRecordingFromPrep(
   }
 }
 
-/// Độ dài (giây) của file MP4/M4A, đọc từ hộp `mvhd`; null khi không đọc được.
-/// Chỉ đọc phần đầu và phần cuối file: `moov` nằm ở một trong hai đầu.
+/// Độ dài (giây) của file MP4/M4A, đọc từ hộp `mvhd` trong hộp `moov`; null
+/// khi không đọc được. Đi theo các hộp cấp trên cùng (ftyp, mdat, moov...) chứ
+/// không dò chuỗi "mvhd" trong cả file: dữ liệu âm thanh có thể tình cờ chứa 4
+/// byte đó (file buổi 04/12: một chỗ như vậy cho ra 2 giây thay vì 97 phút).
 Future<int?> mp4DurationSeconds(File file) async {
   final raf = await file.open();
   try {
     final length = await raf.length();
-    const window = 4 << 20;
-    for (final start in [0, if (length > window) length - window]) {
-      await raf.setPosition(start);
-      final bytes = await raf.read(window);
-      final d = _mvhdSeconds(bytes);
-      if (d != null) return d;
+    var pos = 0;
+    while (pos + 8 <= length) {
+      await raf.setPosition(pos);
+      final h = ByteData.sublistView(await raf.read(16));
+      if (h.lengthInBytes < 8) return null;
+      var size = h.getUint32(0);
+      final type = String.fromCharCodes([
+        h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7),
+      ]);
+      var header = 8;
+      if (size == 1) {
+        if (h.lengthInBytes < 16) return null;
+        size = h.getUint64(8);
+        header = 16;
+      } else if (size == 0) {
+        size = length - pos;
+      }
+      if (size < header) return null;
+      if (type == 'moov') {
+        await raf.setPosition(pos + header);
+        final moov = await raf.read(size - header);
+        return _mvhdSeconds(moov);
+      }
+      pos += size;
     }
     return null;
   } finally {
@@ -135,28 +172,29 @@ Future<int?> mp4DurationSeconds(File file) async {
   }
 }
 
-int? _mvhdSeconds(Uint8List b) {
-  const tag = [0x6d, 0x76, 0x68, 0x64]; // "mvhd"
-  final data = ByteData.sublistView(b);
-  for (var i = 0; i + 40 < b.length; i++) {
-    if (b[i] != tag[0] ||
-        b[i + 1] != tag[1] ||
-        b[i + 2] != tag[2] ||
-        b[i + 3] != tag[3]) {
-      continue;
+/// `mvhd` trong nội dung hộp `moov` (hộp con, đi theo kích thước từng hộp).
+int? _mvhdSeconds(Uint8List moov) {
+  final data = ByteData.sublistView(moov);
+  var i = 0;
+  while (i + 8 <= moov.length) {
+    final size = data.getUint32(i);
+    final type = String.fromCharCodes(moov.sublist(i + 4, i + 8));
+    if (size < 8) return null;
+    if (type == 'mvhd' && i + 32 <= moov.length) {
+      final version = moov[i + 8];
+      final int scale;
+      final int duration;
+      if (version == 1) {
+        scale = data.getUint32(i + 28);
+        duration = data.getUint64(i + 32);
+      } else {
+        scale = data.getUint32(i + 20);
+        duration = data.getUint32(i + 24);
+      }
+      if (scale == 0) return null;
+      return (duration / scale).round();
     }
-    final version = b[i + 4];
-    final int scale;
-    final int duration;
-    if (version == 1) {
-      scale = data.getUint32(i + 4 + 20);
-      duration = data.getUint64(i + 4 + 24);
-    } else {
-      scale = data.getUint32(i + 4 + 12);
-      duration = data.getUint32(i + 4 + 16);
-    }
-    if (scale == 0) return null;
-    return (duration / scale).round();
+    i += size;
   }
   return null;
 }
