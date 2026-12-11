@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -82,13 +83,16 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
       await _player.seek(Duration(seconds: sec > 2 ? sec - 2 : 0));
       unawaited(_player.play());
       _stopTimer = Timer(const Duration(seconds: 20), _stop);
-    } on Object {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() => _playing = null);
+      // Backend trả lý do (ví dụ chính sách: gia sư chưa được nghe lại bản ghi) thì hiện đúng lý do đó.
+      final data = e is DioException ? e.response?.data : null;
+      final msg = data is Map ? data['message'] as String? : null;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Buổi này chưa có audio để nghe lại.')),
+          SnackBar(content: Text(msg ?? 'Chưa nghe lại được đoạn này.')),
         );
     }
   }
