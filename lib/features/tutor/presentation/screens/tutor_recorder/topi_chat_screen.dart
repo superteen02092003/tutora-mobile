@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:tutora/core/constants/tutor_colors.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
@@ -53,6 +56,49 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
   final _turns = <_Turn>[];
   bool _busy = false;
 
+  // Nghe lại đoạn trích: phát audio của buổi từ 2 giây trước lượt được trích, dừng sau 20 giây.
+  final _player = AudioPlayer();
+  final _audioUrls = <String, String>{};
+  String? _playing; // "lessonId:seconds" của đoạn đang phát hoặc đang tải
+  Timer? _stopTimer;
+
+  Future<void> _play(Map<String, dynamic> c) async {
+    final lesson = c['lesson'] as String?;
+    final sec = (c['seconds'] as num?)?.toInt();
+    if (lesson == null || sec == null) return;
+    final key = '$lesson:$sec';
+    if (_playing == key) {
+      await _stop();
+      return;
+    }
+    await _stop();
+    setState(() => _playing = key);
+    try {
+      final url = _audioUrls[lesson] ??= await ref
+          .read(appRecordingDatasourceProvider)
+          .audioUrl(lesson);
+      if (url.isEmpty) throw StateError('no audio');
+      await _player.setUrl(url);
+      await _player.seek(Duration(seconds: sec > 2 ? sec - 2 : 0));
+      unawaited(_player.play());
+      _stopTimer = Timer(const Duration(seconds: 20), _stop);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _playing = null);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Buổi này chưa có audio để nghe lại.')),
+        );
+    }
+  }
+
+  Future<void> _stop() async {
+    _stopTimer?.cancel();
+    await _player.stop();
+    if (mounted) setState(() => _playing = null);
+  }
+
   static const _suggested = [
     'Em có những vấn đề gì và tiến bộ thế nào?',
     'Buổi sau nên tập trung vào gì?',
@@ -68,6 +114,8 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
 
   @override
   void dispose() {
+    _stopTimer?.cancel();
+    unawaited(_player.dispose());
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -84,7 +132,14 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
     });
     // 3 lượt hỏi đáp gần nhất: để Topi hiểu câu nối tiếp ("vậy em có mắc lỗi gì") và giữ buổi đang nói.
     final history = [
-      for (final t in _turns.where((t) => t.answer != null).toList().reversed.take(3).toList().reversed)
+      for (final t
+          in _turns
+              .where((t) => t.answer != null)
+              .toList()
+              .reversed
+              .take(3)
+              .toList()
+              .reversed)
         {
           'question': t.question,
           'answer': t.answer!['answer'] ?? '',
@@ -94,7 +149,12 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
     try {
       turn.answer = await ref
           .read(appRecordingDatasourceProvider)
-          .topiChat(widget.args.studentId, q, lessonId: widget.args.lessonId, history: history);
+          .topiChat(
+            widget.args.studentId,
+            q,
+            lessonId: widget.args.lessonId,
+            history: history,
+          );
     } on Object {
       turn.error = 'Topi chưa trả lời được. Kiểm tra mạng rồi hỏi lại.';
     }
@@ -119,10 +179,17 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(TutorSurface.gutter, 12, TutorSurface.gutter, 4),
+              padding: const EdgeInsets.fromLTRB(
+                TutorSurface.gutter,
+                12,
+                TutorSurface.gutter,
+                4,
+              ),
               child: Row(
                 children: [
-                  CanvasBackButton(onTap: () => Navigator.of(context).maybePop()),
+                  CanvasBackButton(
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -140,12 +207,20 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
             Expanded(
               child: ListView(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(TutorSurface.gutter, 8, TutorSurface.gutter, 16),
+                padding: const EdgeInsets.fromLTRB(
+                  TutorSurface.gutter,
+                  8,
+                  TutorSurface.gutter,
+                  16,
+                ),
                 children: [
                   if (widget.args.title.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Text('Đang hỏi về: ${widget.args.title}', style: TutorType.caption(color: TutorColors.ink3)),
+                      child: Text(
+                        'Đang hỏi về: ${widget.args.title}',
+                        style: TutorType.caption(color: TutorColors.ink3),
+                      ),
                     ),
                   if (_turns.isEmpty)
                     for (final q in _suggested)
@@ -165,15 +240,22 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
                     _Bubble(text: t.question),
                     const SizedBox(height: 8),
                     if (t.answer != null)
-                      _Answer(data: t.answer!)
+                      _Answer(data: t.answer!, playing: _playing, onPlay: _play)
                     else if (t.error != null)
-                      Text(t.error!, style: TutorType.body(color: TutorColors.warning))
+                      Text(
+                        t.error!,
+                        style: TutorType.body(color: TutorColors.warning),
+                      )
                     else
                       const Padding(
                         padding: EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                            SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
                             SizedBox(width: 10),
                             Text('Topi đang đọc bản ghi…'),
                           ],
@@ -185,7 +267,12 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(TutorSurface.gutter, 4, TutorSurface.gutter, 10),
+              padding: const EdgeInsets.fromLTRB(
+                TutorSurface.gutter,
+                4,
+                TutorSurface.gutter,
+                10,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -200,8 +287,15 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
                           onSubmitted: (_) => _ask(),
                           decoration: const InputDecoration(
                             hintText: 'Câu hỏi cho Topi',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(22))),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(22),
+                              ),
+                            ),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
                           ),
                         ),
                       ),
@@ -209,7 +303,9 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
                       IconButton.filled(
                         onPressed: _busy ? null : _ask,
                         icon: const Icon(Icons.arrow_upward_rounded),
-                        style: IconButton.styleFrom(backgroundColor: TutorColors.primary),
+                        style: IconButton.styleFrom(
+                          backgroundColor: TutorColors.primary,
+                        ),
                       ),
                     ],
                   ),
@@ -239,19 +335,29 @@ class _Bubble extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(maxWidth: 300),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: TutorColors.ink, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: TutorColors.ink,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Text(text, style: TutorType.body(color: Colors.white)),
     ),
   );
 }
 
 class _Answer extends StatelessWidget {
-  const _Answer({required this.data});
+  const _Answer({
+    required this.data,
+    required this.playing,
+    required this.onPlay,
+  });
   final Map<String, dynamic> data;
+  final String? playing;
+  final Future<void> Function(Map<String, dynamic>) onPlay;
 
   @override
   Widget build(BuildContext context) {
-    final cites = (data['citations'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+    final cites =
+        (data['citations'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final unsure = (data['unsure'] as String? ?? '').trim();
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -261,20 +367,41 @@ class _Answer extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Expanded(child: Text('Topi', style: TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(
+                  'Topi',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               CanvasAiDraftTag(),
             ],
           ),
           const SizedBox(height: 6),
-          SelectableText((data['answer'] as String? ?? '').trim(), style: TutorType.body()),
+          SelectableText(
+            (data['answer'] as String? ?? '').trim(),
+            style: TutorType.body(),
+          ),
           if (cites.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text('Nguồn trong bản ghi', style: TutorType.caption(color: TutorColors.ink3)),
-            for (final c in cites) _Cite(c: c),
+            Text(
+              'Nguồn trong bản ghi',
+              style: TutorType.caption(color: TutorColors.ink3),
+            ),
+            for (final c in cites)
+              _Cite(
+                c: c,
+                playing:
+                    playing ==
+                    '${c['lesson']}:${(c['seconds'] as num?)?.toInt()}',
+                onTap: () => onPlay(c),
+              ),
           ],
           if (unsure.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Chưa chắc: $unsure', style: TutorType.caption(color: TutorColors.ink3)),
+            Text(
+              'Chưa chắc: $unsure',
+              style: TutorType.caption(color: TutorColors.ink3),
+            ),
           ],
         ],
       ),
@@ -283,32 +410,45 @@ class _Answer extends StatelessWidget {
 }
 
 class _Cite extends StatelessWidget {
-  const _Cite({required this.c});
+  const _Cite({required this.c, required this.playing, required this.onTap});
   final Map<String, dynamic> c;
+  final bool playing;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final asked = (c['tutor_asked'] as String? ?? '').trim();
     final uncertain = c['uncertain'] == true;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.play_circle_outline_rounded, size: 16, color: TutorColors.ink3),
-              const SizedBox(width: 4),
-              Text(c['t'] as String? ?? '', style: TutorType.action()),
-              if (uncertain) ...[
-                const SizedBox(width: 6),
-                const CanvasTag('không chắc'),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  playing
+                      ? Icons.stop_circle_outlined
+                      : Icons.play_circle_outline_rounded,
+                  size: 18,
+                  color: playing ? TutorColors.primary : TutorColors.ink3,
+                ),
+                const SizedBox(width: 4),
+                Text(c['t'] as String? ?? '', style: TutorType.action()),
+                if (uncertain) ...[
+                  const SizedBox(width: 6),
+                  const CanvasTag('không chắc'),
+                ],
               ],
-            ],
-          ),
-          if (asked.isNotEmpty) Text('GS: “$asked”', style: TutorType.rowSub()),
-          Text('“${c['quote'] ?? ''}”', style: TutorType.body()),
-        ],
+            ),
+            if (asked.isNotEmpty)
+              Text('GS: “$asked”', style: TutorType.rowSub()),
+            Text('“${c['quote'] ?? ''}”', style: TutorType.body()),
+          ],
+        ),
       ),
     );
   }
