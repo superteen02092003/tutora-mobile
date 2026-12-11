@@ -103,6 +103,10 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
     if (mounted) setState(() => _playing = null);
   }
 
+  static final _audioAsk = RegExp(
+    'audio|ghi âm|ghi am|nghe lại|nghe lai|nghe đoạn|nghe doan|gửi.*đoạn|gui.*doan|phát lại|phat lai',
+  );
+
   static const _suggested = [
     'Em có những vấn đề gì và tiến bộ thế nào?',
     'Buổi sau nên tập trung vào gì?',
@@ -128,6 +132,24 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
   Future<void> _ask([String? text]) async {
     final q = (text ?? _input.text).trim();
     if (q.isEmpty || _busy) return;
+    // Xin nghe / gửi audio: trả lời ngay bằng các nguồn của câu trả lời trước để bấm nghe, không hỏi mô hình
+    // (mô hình từng bảo "bấm vào mốc giờ bên dưới" mà không kèm nguồn nào).
+    final prevCites = _turns.reversed
+        .map((t) => (t.answer?['citations'] as List?) ?? const [])
+        .firstWhere((c) => c.isNotEmpty, orElse: () => const []);
+    if (_audioAsk.hasMatch(q.toLowerCase()) && prevCites.isNotEmpty) {
+      setState(() {
+        _turns.add(
+          _Turn(q)
+            ..answer = {
+              'answer': 'Bạn bấm vào mốc giờ bên dưới để nghe lại đoạn đó.',
+              'citations': prevCites,
+            },
+        );
+        _input.clear();
+      });
+      return;
+    }
     final turn = _Turn(q);
     setState(() {
       _turns.add(turn);
