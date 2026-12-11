@@ -147,6 +147,21 @@ class AppRecordingDatasource {
     );
   }
 
+  // POST /recording/app/topi/students/{studentId}/chat — hỏi Topi về học sinh qua các buổi.
+  // [lessonId] khi câu hỏi về một buổi. Trả {answer, citations, skills, unsure, citation_check}.
+  Future<Map<String, dynamic>> topiChat(
+    String studentId,
+    String question, {
+    String? lessonId,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/recording/app/topi/students/$studentId/chat',
+      data: {'question': question, 'lessonId': ?lessonId},
+      options: Options(receiveTimeout: const Duration(seconds: 100)),
+    );
+    return res.data?['content'] as Map<String, dynamic>? ?? const {};
+  }
+
   // GET /recording/app/{recordingId}/audio-url — link nghe lại (2 giờ)
   Future<String> audioUrl(String recordingId) async {
     final res = await _dio.get<Map<String, dynamic>>(

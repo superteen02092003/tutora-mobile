@@ -4,22 +4,42 @@ import 'package:tutora/core/constants/tutor_colors.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/models/topi_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_chat_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 
-/// Lối vào "Hỏi Topi" (canvas 2026-12-10). Topi chat chưa có trong app: tạm
-/// báo "sắp có" để gia sư biết nút này dẫn tới đâu.
-void openAskTopi(BuildContext context, {TopiGap? gap}) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Hỏi Topi sắp có: Topi trả lời từ bản ghi buổi học, kèm mốc giờ '
-          'và câu trích.',
+/// Lối vào "Hỏi Topi" (canvas 2026-12-10): mở màn chat về học sinh; từ một buổi thì kèm
+/// [lessonId] để Topi đọc bản ghi buổi đó trước. Hỏi về một lỗ hổng thì điền sẵn câu hỏi.
+void openAskTopi(
+  BuildContext context, {
+  String? studentId,
+  String? lessonId,
+  TopiGap? gap,
+  String subtitle = '',
+}) {
+  if (studentId == null) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Hỏi Topi chỉ có cho học sinh bạn tự thêm.'),
+          behavior: SnackBarBehavior.floating,
         ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      );
+    return;
+  }
+  final title = gap == null
+      ? ''
+      : 'lỗ hổng ${gap.node ?? ''}${gap.title != null ? ' · ${gap.title}' : ''}';
+  TopiChatScreen.open(
+    context,
+    TopiChatArgs(
+      studentId: studentId,
+      lessonId: lessonId,
+      title: title,
+      subtitle: subtitle,
+      firstQuestion: gap == null ? null : 'Em sai cụ thể ở những chỗ nào? Cho tôi xem lại.',
+    ),
+  );
 }
 
 /// Nút viền tròn "Hỏi Topi …" của canvas.
@@ -50,9 +70,10 @@ class AskTopiButton extends StatelessWidget {
 /// Hiện lỗ hổng trọng tâm của buổi và lối vào "Hỏi Topi về lỗ hổng này"; mọi
 /// thứ khác (gợi ý, các lỗ hổng phụ) đi qua Topi chat. Tự ẩn khi chưa có.
 class TutorOnlyFocusSection extends ConsumerWidget {
-  const TutorOnlyFocusSection({required this.lessonId, super.key});
+  const TutorOnlyFocusSection({required this.lessonId, this.studentId, super.key});
 
   final String lessonId;
+  final String? studentId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,7 +133,12 @@ class TutorOnlyFocusSection extends ConsumerWidget {
                 const SizedBox(height: 12),
                 AskTopiButton(
                   label: 'Hỏi Topi về lỗ hổng này',
-                  onPressed: () => openAskTopi(context, gap: focus),
+                  onPressed: () => openAskTopi(
+                    context,
+                    studentId: studentId,
+                    lessonId: lessonId,
+                    gap: focus,
+                  ),
                 ),
               ],
             ),

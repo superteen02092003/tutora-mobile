@@ -363,7 +363,10 @@ class _TutorReportReviewScreenState
                     // "Dành cho bạn" + "Hỏi Topi" (canvas 2026-12-10): chỉ khi
                     // AI viết báo cáo; tự ẩn khi Topi chưa có lỗ hổng trọng tâm.
                     if (editable && !_manual)
-                      TutorOnlyFocusSection(lessonId: widget.args.recordingId),
+                      TutorOnlyFocusSection(
+                        lessonId: widget.args.recordingId,
+                        studentId: s.studentId,
+                      ),
                     if (editable)
                       Align(
                         alignment: Alignment.centerLeft,
@@ -383,7 +386,12 @@ class _TutorReportReviewScreenState
                       const SizedBox(height: 6),
                       AskTopiButton(
                         label: 'Hỏi Topi về buổi học này',
-                        onPressed: () => openAskTopi(context),
+                        onPressed: () => openAskTopi(
+                          context,
+                          studentId: s.studentId,
+                          lessonId: widget.args.recordingId,
+                          subtitle: _name,
+                        ),
                       ),
                     ],
                     // Nội dung do AI viết → cho gia sư báo sai (yêu cầu của Google Play).
