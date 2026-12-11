@@ -316,7 +316,9 @@ class LessonFeedbackSections extends ConsumerWidget {
         ? ref.watch(lessonTopiProvider(lessonId)).valueOrNull
         : null;
     final stats = ReportDoneStats.from(insights, topi);
-    final tips = flags.tips ? topi?.tips : null;
+    // Gợi ý cho gia sư (tips) bỏ khỏi màn này (Khanh 2026-12-10): gia sư
+    // thấy lỗ hổng trọng tâm; mọi thứ khác đi qua Topi chat.
+    const TopiTips? tips = null;
     final plan = flags.plan ? topi?.plan : null;
     TopiGap? focus;
     for (final g in plan?.gaps ?? const <TopiGap>[]) {
