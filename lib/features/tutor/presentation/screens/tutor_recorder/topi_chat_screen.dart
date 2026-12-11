@@ -82,10 +82,19 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
       _busy = true;
       _input.clear();
     });
+    // 3 lượt hỏi đáp gần nhất: để Topi hiểu câu nối tiếp ("vậy em có mắc lỗi gì") và giữ buổi đang nói.
+    final history = [
+      for (final t in _turns.where((t) => t.answer != null).toList().reversed.take(3).toList().reversed)
+        {
+          'question': t.question,
+          'answer': t.answer!['answer'] ?? '',
+          'lessonsRead': t.answer!['lessons_read'] ?? const <String>[],
+        },
+    ];
     try {
       turn.answer = await ref
           .read(appRecordingDatasourceProvider)
-          .topiChat(widget.args.studentId, q, lessonId: widget.args.lessonId);
+          .topiChat(widget.args.studentId, q, lessonId: widget.args.lessonId, history: history);
     } on Object {
       turn.error = 'Topi chưa trả lời được. Kiểm tra mạng rồi hỏi lại.';
     }

@@ -153,10 +153,11 @@ class AppRecordingDatasource {
     String studentId,
     String question, {
     String? lessonId,
+    List<Map<String, dynamic>> history = const [],
   }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/recording/app/topi/students/$studentId/chat',
-      data: {'question': question, 'lessonId': ?lessonId},
+      data: {'question': question, 'lessonId': ?lessonId, 'history': history},
       options: Options(receiveTimeout: const Duration(seconds: 100)),
     );
     return res.data?['content'] as Map<String, dynamic>? ?? const {};
