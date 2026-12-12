@@ -10,7 +10,9 @@ import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
+import 'package:tutora/features/tutor/data/models/topi_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
+import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/report_after_send_screens.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_before_lesson_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
@@ -648,11 +650,10 @@ class _AnalysisTab extends StatelessWidget {
             ),
           const SizedBox(height: 14),
         ],
-        // Lỗ hổng Topi tìm thấy (bạn xác nhận đúng/không đúng); tự ẩn khi chưa có.
+        // Lỗ hổng em gặp và bạn đã dạy tốt gì (Khanh 2026-12-13); tự ẩn khi chưa có.
+        _TopiGapsAndTips(lessonId: s.recordingId),
+        // Lỗ hổng Topi đề xuất để bạn xác nhận đúng/không đúng; tự ẩn khi chưa có.
         TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
-        // Bạn đã dạy tốt gì, lần sau nên làm gì (chỉ gia sư thấy).
-        if (s.isSent || s.approvedAt != null)
-          LessonFeedbackSections(lessonId: s.recordingId, studentName: name),
         if (teaching.isNotEmpty) ...[
           const SizedBox(height: 14),
           const _SectionHead('Buổi sau bạn nên'),
@@ -676,6 +677,63 @@ class _AnalysisTab extends StatelessWidget {
             'Topi chưa có phân tích chữ cho buổi này. Lỗ hổng và kế hoạch buổi sau '
             'hiện ở đây khi Topi đọc xong bản ghi.',
           ),
+      ],
+    );
+  }
+}
+
+/// Lỗ hổng học sinh gặp (plan.gaps) và điều bạn đã dạy tốt (tips.did_well).
+class _TopiGapsAndTips extends ConsumerWidget {
+  const _TopiGapsAndTips({required this.lessonId});
+
+  final String lessonId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flags = ref.watch(topiFlagsNowProvider);
+    if (!flags.any) return const SizedBox.shrink();
+    final topi = ref.watch(lessonTopiProvider(lessonId)).valueOrNull;
+    final gaps = flags.plan
+        ? (topi?.plan?.gaps ?? const <TopiGap>[])
+        : const <TopiGap>[];
+    final tips = flags.tips ? topi?.tips : null;
+    final good = [
+      if (tips?.didWell != null) tips!.didWell!,
+      if (tips?.talkMore != null) tips!.talkMore!,
+    ];
+    if (gaps.isEmpty && good.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (gaps.isNotEmpty) ...[
+          const _SectionHead('Lỗ hổng em gặp', ai: true),
+          for (final g in gaps)
+            _ListItem(
+              leading: _AnalysisTab._icon(
+                Icons.report_gmailerrorred_rounded,
+                TutorColors.ink,
+              ),
+              text: [
+                if (g.title != null) g.title!,
+                if (g.wrong != null) g.wrong!,
+                if ((g.seenInLessons ?? 0) > 1)
+                  'Đã gặp ${g.seenInLessons} buổi.',
+              ].join('\n'),
+            ),
+          const SizedBox(height: 14),
+        ],
+        if (good.isNotEmpty) ...[
+          const _SectionHead('Hôm nay bạn dạy tốt', ai: true),
+          for (final t in good)
+            _ListItem(
+              leading: _AnalysisTab._icon(
+                Icons.thumb_up_alt_outlined,
+                TutorColors.ink,
+              ),
+              text: t.ts == null ? t.text : '${reportClock(t.ts!)} · ${t.text}',
+            ),
+          const SizedBox(height: 14),
+        ],
       ],
     );
   }

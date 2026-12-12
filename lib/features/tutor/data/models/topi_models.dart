@@ -81,8 +81,7 @@ enum TopiLevel {
   toDo('to_do'),
   improving('improving'),
   standard('standard'),
-  mastered('mastered')
-  ;
+  mastered('mastered');
 
   const TopiLevel(this.wire);
 
@@ -118,7 +117,7 @@ class TopiGap {
     rank: _int(j, 'rank') ?? index + 1,
     node: _str(j, 'node'),
     title: _str(j, 'title'),
-    wrong: _str(j, 'wrong'),
+    wrong: _str(j, 'wrong') ?? _str(j, 'mistake'),
     right: _str(j, 'right'),
     role: _str(j, 'role'),
     seenInLessons: _int(j, 'seen_in_lessons'),
