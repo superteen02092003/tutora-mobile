@@ -27,8 +27,9 @@ class _FakeDatasource extends AppRecordingDatasource {
   @override
   Future<AppRecordingStatusDto> complete(
     String recordingId,
-    int durationSec,
-  ) async {
+    int durationSec, {
+    DateTime? recordedAt,
+  }) async {
     completeCalls.add((recordingId, durationSec));
     final err = completeError;
     if (err != null) throw err;

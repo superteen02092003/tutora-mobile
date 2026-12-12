@@ -10,19 +10,27 @@ import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
+import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/report_after_send_screens.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_before_lesson_screen.dart';
-import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_report_review_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 import 'package:tutora/features/tutor/presentation/widgets/lesson_insights_card.dart';
 import 'package:tutora/features/tutor/presentation/widgets/topi_skill_review.dart';
 
 /// Tham số mở màn chi tiết một buổi đã ghi.
 class RecordingDetailArgs {
-  const RecordingDetailArgs({required this.recordingId, this.studentName = ''});
+  const RecordingDetailArgs({
+    required this.recordingId,
+    this.studentName = '',
+    this.initialTab,
+  });
 
   final String recordingId;
   final String studentName;
+
+  /// 0 = Phân tích của Topi, 1 = Tóm tắt buổi, 2 = Báo cáo. Trống: buổi chưa gửi
+  /// mở tab Báo cáo (còn việc phải làm), buổi đã gửi mở tab Phân tích.
+  final int? initialTab;
 }
 
 String _hm(DateTime d) =>
@@ -42,9 +50,11 @@ String retryAiErrorMessage(Object e) {
   return 'Chưa gửi lại được cho AI. Kiểm tra mạng rồi bấm thử lại.';
 }
 
-/// Chi tiết một buổi đã ghi (V5.6 board V56-LessonDetail): báo cáo gửi phụ
-/// huynh (Báo cáo), tóm tắt buổi (Tóm tắt buổi) và nhận xét buổi dạy chỉ gia
-/// sư thấy (Nhận xét, V57-Done).
+/// Chi tiết một buổi đã ghi, 3 tab (Khanh, 2026-12-13):
+/// - Phân tích: Topi đọc buổi học: em làm tốt gì, cần cải thiện gì, lỗ hổng,
+///   bạn đã dạy tốt gì và buổi sau nên làm gì (chỉ gia sư thấy);
+/// - Tóm tắt buổi: như biên bản: nội dung buổi, ý chính, những gì đã chốt;
+/// - Báo cáo: báo cáo cho phụ huynh; chưa gửi thì sửa và gửi ngay ở tab này.
 /// Gia sư không nghe lại âm thanh và không xem lời thoại đầy đủ.
 class TutorRecordingDetailScreen extends ConsumerStatefulWidget {
   const TutorRecordingDetailScreen({required this.args, super.key});
@@ -62,7 +72,7 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
   AppRecordingStatusDto? _s;
   Object? _error;
   Timer? _poll;
-  int _tab = 0;
+  int? _tab;
 
   static bool _isProcessing(AppRecordingStatusDto s) =>
       s.isAiRunning || s.status == 'processing';
@@ -92,6 +102,10 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
       setState(() {
         _s = s;
         _error = null;
+        _tab ??=
+            (widget.args.initialTab ??
+                    (s.isSent || s.approvedAt != null ? 0 : 2))
+                .clamp(0, 2);
       });
       if (!_isProcessing(s)) _poll?.cancel();
     } on Object catch (e) {
@@ -215,7 +229,7 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                     child: Row(
                       children: [
                         _TabPill(
-                          label: 'Báo cáo',
+                          label: 'Phân tích',
                           selected: _tab == 0,
                           onTap: () => setState(() => _tab = 0),
                         ),
@@ -227,7 +241,7 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                         ),
                         const SizedBox(width: 22),
                         _TabPill(
-                          label: 'Nhận xét',
+                          label: 'Báo cáo',
                           selected: _tab == 2,
                           onTap: () => setState(() => _tab = 2),
                         ),
@@ -240,27 +254,14 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                     color: TutorColors.primary,
                     onRefresh: _load,
                     child: switch (_tab) {
-                      0 => _SummaryTab(
+                      0 => _AnalysisTab(status: s, name: name),
+                      1 => _MinutesTab(status: s),
+                      _ => _ReportTab(
+                        key: ValueKey('report-${s.recordingId}'),
                         status: s,
                         name: name,
-                        onEdit: _openEditor,
                         onRetryAi: _retrying ? null : _retryAi,
-                      ),
-                      1 => _MinutesTab(status: s),
-                      // Nhận xét buổi dạy (V57-Done) — chỉ gia sư thấy.
-                      _ => ListView(
-                        padding: const EdgeInsets.fromLTRB(
-                          TutorSurface.gutter,
-                          0,
-                          TutorSurface.gutter,
-                          32,
-                        ),
-                        children: [
-                          LessonFeedbackSections(
-                            lessonId: s.recordingId,
-                            studentName: name,
-                          ),
-                        ],
+                        onSent: _load,
                       ),
                     },
                   ),
@@ -271,22 +272,6 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _openEditor() async {
-    final s = _s!;
-    await GoRouter.of(context).push(
-      AppRoutes.tutorReportReview,
-      extra: ReportReviewArgs(
-        recordingId: s.recordingId,
-        studentName: s.studentName,
-        subtitle: [
-          if (s.subject != null && s.subject!.isNotEmpty) s.subject!,
-          if (s.grade != null) 'Lớp ${s.grade}',
-        ].join(' · '),
-      ),
-    );
-    if (mounted) unawaited(_load());
   }
 }
 
@@ -395,25 +380,123 @@ class _StatusChip extends StatelessWidget {
 
 // ── Báo cáo ──────────────────────────────────────────────────────────────────
 
-class _SummaryTab extends StatelessWidget {
-  const _SummaryTab({
+/// Tab "Báo cáo": báo cáo cho phụ huynh. Đã duyệt/gửi: chỉ xem. Chờ duyệt hoặc AI
+/// lỗi: sửa 3 ô và gửi ngay tại đây (Khanh, 2026-12-13).
+class _ReportTab extends ConsumerStatefulWidget {
+  const _ReportTab({
     required this.status,
     required this.name,
-    required this.onEdit,
+    required this.onSent,
     this.onRetryAi,
+    super.key,
   });
 
   final AppRecordingStatusDto status;
   final String name;
-  final VoidCallback onEdit;
+  final Future<void> Function() onSent;
 
   /// null khi đang gửi lại; chỉ hiện nút khi AI lỗi mà bản ghi còn đoạn.
   final VoidCallback? onRetryAi;
 
   @override
-  Widget build(BuildContext context) {
-    final s = status;
+  ConsumerState<_ReportTab> createState() => _ReportTabState();
+}
 
+class _ReportTabState extends ConsumerState<_ReportTab> {
+  late final _content = TextEditingController(
+    text: _pick(widget.status.zaloContent, widget.status.lessonContent) ?? '',
+  );
+  late final _homework = TextEditingController(
+    text: _pick(widget.status.zaloHomework, widget.status.homework) ?? '',
+  );
+  late final _notes = TextEditingController(
+    text: _pick(widget.status.zaloNotes, widget.status.tutorNotes) ?? '',
+  );
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _content.dispose();
+    _homework.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final content = _content.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    if (content.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Viết nội dung buổi học trước khi gửi.')),
+      );
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final homework = _homework.text.trim();
+      final notes = _notes.text.trim();
+      await ref
+          .read(appRecordingDatasourceProvider)
+          .approve(
+            widget.status.recordingId,
+            lessonContent: content,
+            homework: homework.isEmpty ? null : homework,
+            tutorNotes: notes.isEmpty ? null : notes,
+            zaloContent: content,
+            zaloHomework: homework,
+            zaloNotes: notes,
+          );
+      ref.invalidate(recorderPendingReviewsProvider);
+      final sid = widget.status.studentId;
+      if (sid != null) ref.invalidate(recorderStudentLessonsProvider(sid));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Đã gửi báo cáo cho phụ huynh.')),
+      );
+      await widget.onSent();
+    } on Object catch (e) {
+      final msg = e is DioException && e.response?.data is Map
+          ? ((e.response!.data as Map)['message'] as String?)
+          : null;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(msg ?? 'Chưa gửi được. Kiểm tra mạng rồi thử lại.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Widget _field(String label, TextEditingController c, {int minLines = 2}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _lbl(label),
+            const SizedBox(height: 4),
+            TextField(
+              controller: c,
+              minLines: minLines,
+              maxLines: null,
+              style: TutorType.body(),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: TutorColors.bg,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.status;
     final (stLabel, stFilled, stIcon) = switch (s.status) {
       'sent' =>
         s.deliveryStatus == 'sent'
@@ -423,20 +506,16 @@ class _SummaryTab extends StatelessWidget {
       'failed' => ('AI lỗi', true, null),
       _ => ('AI đang viết báo cáo', false, null),
     };
-
+    final processing = s.isAiRunning || s.status == 'processing';
+    final failedEmpty = s.isFailed && (s.lessonContent ?? '').isEmpty;
+    final editable = !s.isSent && (s.isAwaitingApproval || s.isFailed);
     final sections = [
       ('Nội dung buổi học', _pick(s.zaloContent, s.lessonContent)),
       ('Bài về nhà', _pick(s.zaloHomework, s.homework)),
       ('Nhận xét', _pick(s.zaloNotes, s.tutorNotes)),
     ].where((e) => (e.$2 ?? '').trim().isNotEmpty).toList();
 
-    final processing = s.isAiRunning || s.status == 'processing';
-    final failedEmpty = s.isFailed && (s.lessonContent ?? '').isEmpty;
-    final exercises = s.sessionMinutes?.exercises ?? const [];
-
-    // Buổi đã gửi: tab Báo cáo dành cho gia sư (bài đã làm, chuẩn bị buổi
-    // sau, kỹ năng cần xác nhận); báo cáo phụ huynh thu gọn ở cuối.
-    final parentCard = Container(
+    final card = Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: TutorSurface.card(),
       child: Column(
@@ -452,8 +531,7 @@ class _SummaryTab extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (!processing && !failedEmpty && sections.isNotEmpty)
-                const CanvasAiDraftTag(),
+              if (!processing && !failedEmpty) const CanvasAiDraftTag(),
             ],
           ),
           if (processing && s.isAiSlow())
@@ -465,11 +543,16 @@ class _SummaryTab extends StatelessWidget {
             const _Note(
               'AI đang viết báo cáo. Thường mất 1–2 phút — màn này tự cập nhật.',
             )
-          else if (failedEmpty)
-            _Note(
-              s.errorMessage ?? 'AI chưa tạo được báo cáo từ bản ghi này.',
-            )
-          else
+          else if (editable) ...[
+            if (failedEmpty)
+              _Note(
+                s.errorMessage ??
+                    'AI chưa tạo được báo cáo từ bản ghi này. Bạn tự viết ở đây.',
+              ),
+            _field('Nội dung buổi học', _content, minLines: 3),
+            _field('Bài về nhà', _homework),
+            _field('Nhận xét', _notes, minLines: 3),
+          ] else
             for (final (title, body) in sections) ...[
               const SizedBox(height: 12),
               _lbl(title),
@@ -490,45 +573,115 @@ class _SummaryTab extends StatelessWidget {
         40,
       ),
       children: [
-        if (!s.isSent) parentCard,
+        card,
         if (s.isFailed && !s.isSent && s.partCount > 0 && s.canRetry) ...[
           const SizedBox(height: 14),
           CanvasCta(
-            label: onRetryAi == null ? 'Đang gửi lại cho AI…' : 'Thử lại AI',
-            onPressed: onRetryAi,
+            label: widget.onRetryAi == null
+                ? 'Đang gửi lại cho AI…'
+                : 'Thử lại AI',
+            onPressed: widget.onRetryAi,
+            secondary: true,
           ),
         ],
-        if (s.isAwaitingApproval || (s.isFailed && !s.isSent)) ...[
+        if (editable && !processing) ...[
           const SizedBox(height: 14),
           CanvasCta(
-            label: s.isAwaitingApproval
-                ? 'Sửa và gửi phụ huynh'
-                : 'Tự viết báo cáo',
-            onPressed: onEdit,
+            label: _sending ? 'Đang gửi…' : 'Gửi phụ huynh',
+            onPressed: _sending ? null : () => unawaited(_send()),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Tab "Phân tích": Topi đọc buổi học. Mỗi phần tự ẩn khi chưa có dữ liệu.
+class _AnalysisTab extends StatelessWidget {
+  const _AnalysisTab({required this.status, required this.name});
+
+  final AppRecordingStatusDto status;
+  final String name;
+
+  static Widget _icon(IconData icon, Color color) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Icon(icon, size: 17, color: color),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = status;
+    final m = s.sessionMinutes;
+    final processing = s.isAiRunning || s.status == 'processing';
+    final strengths = m?.strengths ?? const [];
+    final difficulties = m?.difficulties ?? const [];
+    final exercises = m?.exercises ?? const [];
+    final teaching = m?.teachingNotes ?? const [];
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        TutorSurface.gutter,
+        14,
+        TutorSurface.gutter,
+        40,
+      ),
+      children: [
+        if (processing)
+          const _Note('Topi đang đọc buổi học. Màn này tự cập nhật khi xong.'),
+        if (strengths.isNotEmpty) ...[
+          const _SectionHead('Em đang làm tốt', ai: true),
+          for (final t in strengths)
+            _ListItem(
+              leading: _icon(
+                Icons.check_circle_outline_rounded,
+                TutorColors.ink,
+              ),
+              text: t,
+            ),
+          const SizedBox(height: 14),
+        ],
+        if (difficulties.isNotEmpty) ...[
+          const _SectionHead('Em cần cải thiện', ai: true),
+          for (final t in difficulties)
+            _ListItem(
+              leading: _icon(Icons.error_outline_rounded, TutorColors.ink3),
+              text: t,
+            ),
+          const SizedBox(height: 14),
+        ],
+        // Lỗ hổng Topi tìm thấy (bạn xác nhận đúng/không đúng); tự ẩn khi chưa có.
+        TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
         if (exercises.isNotEmpty) ...[
           const SizedBox(height: 22),
           _ExerciseList(exercises: exercises),
         ],
-        // Topi v1 — mỗi phần tự ẩn khi cờ tắt hoặc chưa có dữ liệu.
-        if (s.isSent) ...[
-          const SizedBox(height: 22),
-          const _SectionHead('Chuẩn bị cho buổi sau', ai: true),
+        // Bạn đã dạy tốt gì, lần sau nên làm gì (chỉ gia sư thấy).
+        if (s.isSent || s.approvedAt != null)
+          LessonFeedbackSections(lessonId: s.recordingId, studentName: name),
+        if (teaching.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const _SectionHead('Buổi sau bạn nên'),
+          for (final (i, n) in teaching.indexed)
+            _TeachingNoteCard(note: n, sage: i == 0),
         ],
+        // Kế hoạch buổi sau của Topi (kiểm tra đầu buổi, bài luyện); tự ẩn khi chưa có.
         TopiBeforeLessonEntry(
           args: BeforeLessonArgs(
             lessonId: s.recordingId,
             studentName: name,
             studentId: s.studentId,
           ),
-          padding: EdgeInsets.only(top: s.isSent ? 0 : 20),
+          padding: const EdgeInsets.only(top: 20),
         ),
-        TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
-        if (s.isSent) ...[
-          const SizedBox(height: 22),
-          _Collapsible(title: 'Báo cáo đã gửi phụ huynh', child: parentCard),
-        ],
+        if (!processing &&
+            strengths.isEmpty &&
+            difficulties.isEmpty &&
+            exercises.isEmpty &&
+            teaching.isEmpty)
+          const _Note(
+            'Topi chưa có phân tích chữ cho buổi này. Lỗ hổng và kế hoạch buổi sau '
+            'hiện ở đây khi Topi đọc xong bản ghi.',
+          ),
       ],
     );
   }
@@ -778,17 +931,16 @@ class _MinutesTab extends StatelessWidget {
     final m = status.sessionMinutes;
     final processing = status.isAiRunning || status.status == 'processing';
     final summary = (m?.summary ?? '').trim();
+    final homework = (_pick(status.zaloHomework, status.homework) ?? '').trim();
     // "Bài đã làm" nằm ở tab Báo cáo (board V56-LessonDetail).
     final empty =
         m == null ||
         (summary.isEmpty &&
             m.sections.isEmpty &&
-            m.strengths.isEmpty &&
-            m.difficulties.isEmpty &&
             m.usefulNotes.isEmpty &&
-            m.teachingNotes.isEmpty &&
             m.keyPoints.isEmpty &&
-            m.followUps.isEmpty);
+            m.followUps.isEmpty &&
+            homework.isEmpty);
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -812,7 +964,7 @@ class _MinutesTab extends StatelessWidget {
               processing
                   ? 'AI đang tóm tắt buổi học. Thường mất 1–2 phút — màn này tự cập nhật.'
                   : (m?.exercises.isNotEmpty ?? false)
-                  ? 'Chưa có tóm tắt buổi. Bài đã làm nằm ở tab Báo cáo.'
+                  ? 'Chưa có tóm tắt buổi. Bài đã làm nằm ở tab Phân tích.'
                   : 'Chưa có tóm tắt buổi cho bản ghi này.',
               style: TutorType.rowSub(),
             ),
@@ -839,7 +991,7 @@ class _MinutesTab extends StatelessWidget {
             const SizedBox(height: 22),
           ],
           if (m.sections.isNotEmpty) ...[
-            const _SectionHead('Diễn biến buổi học', ai: true),
+            const _SectionHead('Nội dung buổi học', ai: true),
             for (final (i, s) in m.sections.indexed) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 6),
@@ -855,27 +1007,6 @@ class _MinutesTab extends StatelessWidget {
             ],
             const SizedBox(height: 14),
           ],
-          if (m.strengths.isNotEmpty) ...[
-            const _SectionHead('Học sinh đã nắm', ai: true),
-            for (final s in m.strengths)
-              _ListItem(
-                leading: _icon(
-                  Icons.check_circle_outline_rounded,
-                  TutorColors.ink,
-                ),
-                text: s,
-              ),
-            const SizedBox(height: 14),
-          ],
-          if (m.difficulties.isNotEmpty) ...[
-            const _SectionHead('Học sinh còn vướng', ai: true),
-            for (final d in m.difficulties)
-              _ListItem(
-                leading: _icon(Icons.error_outline_rounded, TutorColors.ink3),
-                text: d,
-              ),
-            const SizedBox(height: 14),
-          ],
           if (m.usefulNotes.isNotEmpty) ...[
             const _SectionHead('Thông tin hữu ích', ai: true),
             for (final u in m.usefulNotes)
@@ -888,19 +1019,18 @@ class _MinutesTab extends StatelessWidget {
               ),
             const SizedBox(height: 14),
           ],
-          if (m.teachingNotes.isNotEmpty) ...[
-            const _SectionHead('Gợi ý cách dạy'),
-            for (final (i, n) in m.teachingNotes.indexed)
-              _TeachingNoteCard(note: n, sage: i == 0),
-            const SizedBox(height: 14),
-          ],
           if (m.keyPoints.isNotEmpty) ...[
             const _SectionHead('Ý chính', ai: true),
             for (final k in m.keyPoints) _ListItem(leading: _bullet, text: k),
             const SizedBox(height: 14),
           ],
-          if (m.followUps.isNotEmpty) ...[
-            const _SectionHead('Việc cần làm buổi sau', ai: true),
+          if (m.followUps.isNotEmpty || homework.isNotEmpty) ...[
+            const _SectionHead('Đã chốt cho buổi sau', ai: true),
+            if (homework.isNotEmpty)
+              _ListItem(
+                leading: _icon(Icons.menu_book_outlined, TutorColors.ink3),
+                text: 'Bài về nhà: $homework',
+              ),
             for (final f in m.followUps)
               _ListItem(
                 leading: _icon(

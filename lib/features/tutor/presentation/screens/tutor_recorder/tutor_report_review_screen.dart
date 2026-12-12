@@ -345,6 +345,26 @@ class _TutorReportReviewScreenState
                   ),
                   children: [
                     _TopBar(right: editable ? 'Gửi phụ huynh' : null),
+                    // Lỗ hổng không còn nằm dưới báo cáo: một nút nổi bật mở tab
+                    // "Phân tích" của buổi (Khanh, 2026-12-13).
+                    if (editable && !_manual) ...[
+                      const SizedBox(height: 14),
+                      CanvasCta(
+                        label: 'Cùng xem phân tích buổi học từ Topi',
+                        icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => TutorRecordingDetailScreen(
+                              args: RecordingDetailArgs(
+                                recordingId: widget.args.recordingId,
+                                studentName: _name,
+                                initialTab: 0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     if (!sent) ...[
                       const SizedBox(height: 16),
                       _Heading(
@@ -360,13 +380,6 @@ class _TutorReportReviewScreenState
                     ],
                     SizedBox(height: sent ? 30 : 18),
                     body,
-                    // "Dành cho bạn" + "Hỏi Topi" (canvas 2026-12-10): chỉ khi
-                    // AI viết báo cáo; tự ẩn khi Topi chưa có lỗ hổng trọng tâm.
-                    if (editable && !_manual)
-                      TutorOnlyFocusSection(
-                        lessonId: widget.args.recordingId,
-                        studentId: s.studentId,
-                      ),
                     if (editable)
                       Align(
                         alignment: Alignment.centerLeft,
