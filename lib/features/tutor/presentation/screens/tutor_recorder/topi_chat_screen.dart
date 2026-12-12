@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:tutora/core/constants/tutor_colors.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
@@ -46,9 +49,71 @@ class TopiChatScreen extends ConsumerStatefulWidget {
 
 class _Turn {
   _Turn(this.question);
+
+  factory _Turn.fromJson(Map<String, dynamic> j) =>
+      _Turn(j['question'] as String? ?? '')
+        ..answer = (j['answer'] as Map?)?.cast<String, dynamic>()
+        ..error = j['error'] as String?;
   final String question;
   Map<String, dynamic>? answer;
   String? error;
+
+  Map<String, dynamic> toJson() => {
+    'question': question,
+    'answer': answer,
+    'error': error,
+  };
+}
+
+/// Cuộc chat Topi của một học sinh lưu trên máy (thư mục riêng của app), để thoát ra rồi vào lại
+/// vẫn còn (Khanh, 2026-12-12). Giữ 50 lượt gần nhất. Chỉ trên máy gia sư; không gửi đi đâu.
+class _ChatStore {
+  static const _keep = 50;
+
+  static Future<File> _file(String studentId) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final safe = studentId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');
+    return File('${dir.path}/topi_chat/$safe.json');
+  }
+
+  static Future<List<_Turn>> load(String studentId) async {
+    try {
+      final f = await _file(studentId);
+      if (!f.existsSync()) return [];
+      final list = jsonDecode(await f.readAsString()) as List;
+      return [
+        for (final j in list)
+          _Turn.fromJson((j as Map).cast<String, dynamic>()),
+      ];
+    } on Object {
+      return []; // file hỏng: bắt đầu cuộc chat mới
+    }
+  }
+
+  static Future<void> save(String studentId, List<_Turn> turns) async {
+    try {
+      final done = turns
+          .where((t) => t.answer != null || t.error != null)
+          .toList();
+      final keep = done.length > _keep
+          ? done.sublist(done.length - _keep)
+          : done;
+      final f = await _file(studentId);
+      await f.parent.create(recursive: true);
+      await f.writeAsString(jsonEncode([for (final t in keep) t.toJson()]));
+    } on Object {
+      // không lưu được thì cuộc chat vẫn chạy, chỉ không giữ lại
+    }
+  }
+
+  static Future<void> clear(String studentId) async {
+    try {
+      final f = await _file(studentId);
+      if (f.existsSync()) await f.delete();
+    } on Object {
+      // bỏ qua
+    }
+  }
 }
 
 class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
@@ -121,6 +186,42 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
     super.initState();
     final q = widget.args.firstQuestion;
     if (q != null && q.isNotEmpty) _input.text = q;
+    unawaited(_restore());
+  }
+
+  Future<void> _restore() async {
+    final saved = await _ChatStore.load(widget.args.studentId);
+    if (!mounted || saved.isEmpty) return;
+    setState(() => _turns.insertAll(0, saved));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+  }
+
+  Future<void> _newChat() async {
+    if (_turns.isEmpty || _busy) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cuộc chat mới?'),
+        content: const Text(
+          'Cuộc chat hiện tại với Topi về học sinh này sẽ bị xoá khỏi máy.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Huỷ'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Bắt đầu mới'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _stop();
+    await _ChatStore.clear(widget.args.studentId);
+    if (mounted) setState(_turns.clear);
   }
 
   @override
@@ -150,6 +251,7 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
         );
         _input.clear();
       });
+      unawaited(_ChatStore.save(widget.args.studentId, _turns));
       return;
     }
     final turn = _Turn(q);
@@ -186,6 +288,8 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
     } on Object {
       turn.error = 'Topi chưa trả lời được. Kiểm tra mạng rồi hỏi lại.';
     }
+    // Lưu cả khi gia sư đã rời màn hình trong lúc chờ: vào lại vẫn thấy câu trả lời.
+    await _ChatStore.save(widget.args.studentId, _turns);
     if (!mounted) return;
     setState(() => _busy = false);
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -342,6 +446,15 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
                       ],
                     ),
                   ),
+                  if (_turns.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: _busy ? null : _newChat,
+                      icon: const Icon(Icons.add_comment_outlined, size: 18),
+                      label: const Text('Chat mới'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: TutorColors.ink,
+                      ),
+                    ),
                 ],
               ),
             ),
