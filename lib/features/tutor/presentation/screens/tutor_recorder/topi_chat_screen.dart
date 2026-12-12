@@ -57,11 +57,13 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
   final _turns = <_Turn>[];
   bool _busy = false;
 
-  // Nghe lại đoạn trích: phát audio của buổi từ 2 giây trước lượt được trích, dừng sau 20 giây.
+  // Nghe lại đoạn trích: phát audio của buổi từ 2 giây trước lượt được trích; thanh phát ở cuối màn
+  // cho tua, lùi/tiến 5 giây, đổi tốc độ và đóng.
   final _player = AudioPlayer();
   final _audioUrls = <String, String>{};
-  String? _playing; // "lessonId:seconds" của đoạn đang phát hoặc đang tải
-  Timer? _stopTimer;
+  String? _playing; // "lessonId:seconds" của đoạn đang mở trên thanh phát
+  String _playingLabel = '';
+  static const _speeds = [1.0, 1.5, 2.0];
 
   Future<void> _play(Map<String, dynamic> c) async {
     final lesson = c['lesson'] as String?;
@@ -73,7 +75,10 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
       return;
     }
     await _stop();
-    setState(() => _playing = key);
+    setState(() {
+      _playing = key;
+      _playingLabel = c['t'] as String? ?? '';
+    });
     try {
       final url = _audioUrls[lesson] ??= await ref
           .read(appRecordingDatasourceProvider)
@@ -82,7 +87,6 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
       await _player.setUrl(url);
       await _player.seek(Duration(seconds: sec > 2 ? sec - 2 : 0));
       unawaited(_player.play());
-      _stopTimer = Timer(const Duration(seconds: 20), _stop);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _playing = null);
@@ -98,7 +102,6 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
   }
 
   Future<void> _stop() async {
-    _stopTimer?.cancel();
     await _player.stop();
     if (mounted) setState(() => _playing = null);
   }
@@ -122,7 +125,6 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
 
   @override
   void dispose() {
-    _stopTimer?.cancel();
     unawaited(_player.dispose());
     _input.dispose();
     _scroll.dispose();
@@ -195,6 +197,119 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
       );
     }
   }
+
+  Future<void> _skip(int sec) async {
+    final d = _player.duration ?? Duration.zero;
+    var to = _player.position + Duration(seconds: sec);
+    if (to < Duration.zero) to = Duration.zero;
+    if (d > Duration.zero && to > d) to = d;
+    await _player.seek(to);
+  }
+
+  Widget _playerBar() => Container(
+    margin: const EdgeInsets.fromLTRB(
+      TutorSurface.gutter,
+      4,
+      TutorSurface.gutter,
+      0,
+    ),
+    padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+    decoration: TutorSurface.card(),
+    child: StreamBuilder<Duration>(
+      stream: _player.positionStream,
+      builder: (context, snap) {
+        final pos = snap.data ?? Duration.zero;
+        final dur = _player.duration ?? Duration.zero;
+        final max = dur.inMilliseconds.toDouble();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Text('Đoạn $_playingLabel', style: TutorType.action()),
+                const Spacer(),
+                Text(
+                  '${_clock(pos)} / ${_clock(dur)}',
+                  style: TutorType.caption(color: TutorColors.ink3),
+                ),
+                IconButton(
+                  tooltip: 'Đóng',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _stop,
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                ),
+              ],
+            ),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                overlayShape: SliderComponentShape.noOverlay,
+              ),
+              child: Slider(
+                value: max <= 0
+                    ? 0
+                    : pos.inMilliseconds.clamp(0, max.toInt()).toDouble(),
+                max: max <= 0 ? 1 : max,
+                activeColor: TutorColors.primary,
+                onChanged: max <= 0
+                    ? null
+                    : (v) => _player.seek(Duration(milliseconds: v.toInt())),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Lùi 5 giây',
+                  onPressed: () => _skip(-5),
+                  icon: const Icon(Icons.replay_5_rounded),
+                ),
+                StreamBuilder<PlayerState>(
+                  stream: _player.playerStateStream,
+                  builder: (context, st) {
+                    final on = st.data?.playing ?? false;
+                    return IconButton.filled(
+                      tooltip: on ? 'Tạm dừng' : 'Phát',
+                      style: IconButton.styleFrom(
+                        backgroundColor: TutorColors.primary,
+                      ),
+                      onPressed: on ? _player.pause : _player.play,
+                      icon: Icon(
+                        on ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      ),
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Tiến 5 giây',
+                  onPressed: () => _skip(5),
+                  icon: const Icon(Icons.forward_5_rounded),
+                ),
+                const SizedBox(width: 8),
+                StreamBuilder<double>(
+                  stream: _player.speedStream,
+                  builder: (context, sp) {
+                    final v = sp.data ?? 1.0;
+                    final i = _speeds.indexOf(v);
+                    return TextButton(
+                      onPressed: () => _player.setSpeed(
+                        _speeds[(i + 1) % _speeds.length],
+                      ),
+                      child: Text(
+                        '${v == v.roundToDouble() ? v.toInt() : v}x',
+                        style: TutorType.action(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -292,6 +407,7 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
                 ],
               ),
             ),
+            if (_playing != null) _playerBar(),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 TutorSurface.gutter,
@@ -349,6 +465,13 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
       ),
     ),
   );
+}
+
+String _clock(Duration d) {
+  final h = d.inHours;
+  final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+  final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
 class _Bubble extends StatelessWidget {
@@ -435,15 +558,47 @@ class _Answer extends StatelessWidget {
   }
 }
 
-class _Cite extends StatelessWidget {
+class _Cite extends StatefulWidget {
   const _Cite({required this.c, required this.playing, required this.onTap});
   final Map<String, dynamic> c;
   final bool playing;
   final VoidCallback onTap;
 
   @override
+  State<_Cite> createState() => _CiteState();
+}
+
+/// Lời trích dài hơn [_short] ký tự chỉ hiện phần đầu kèm "xem thêm"; bấm để mở hết.
+class _CiteState extends State<_Cite> {
+  static const _short = 80;
+  bool _open = false;
+
+  String _cut(String t) {
+    if (_open || t.length <= _short) return t;
+    final i = t.lastIndexOf(' ', _short);
+    return '${t.substring(0, i > 40 ? i : _short)}…';
+  }
+
+  Widget _more(String t) => t.length <= _short
+      ? const SizedBox.shrink()
+      : GestureDetector(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              _open ? 'thu gọn' : 'xem thêm',
+              style: TutorType.caption(color: TutorColors.primary),
+            ),
+          ),
+        );
+
+  @override
   Widget build(BuildContext context) {
+    final c = widget.c;
+    final playing = widget.playing;
+    final onTap = widget.onTap;
     final asked = (c['tutor_asked'] as String? ?? '').trim();
+    final quote = (c['quote'] as String? ?? '').trim();
     final uncertain = c['uncertain'] == true;
     return InkWell(
       onTap: onTap,
@@ -471,8 +626,9 @@ class _Cite extends StatelessWidget {
               ],
             ),
             if (asked.isNotEmpty)
-              Text('GS: “$asked”', style: TutorType.rowSub()),
-            Text('“${c['quote'] ?? ''}”', style: TutorType.body()),
+              Text('GS: “${_cut(asked)}”', style: TutorType.rowSub()),
+            Text('“${_cut(quote)}”', style: TutorType.body()),
+            _more(asked.length > quote.length ? asked : quote),
           ],
         ),
       ),
