@@ -332,10 +332,22 @@ class _TopiChatScreenState extends ConsumerState<TopiChatScreen> {
               children: [
                 Text('Đoạn $_playingLabel', style: TutorType.action()),
                 const Spacer(),
-                Text(
-                  '${_clock(pos)} / ${_clock(dur)}',
-                  style: TutorType.caption(color: TutorColors.ink3),
-                ),
+                if (dur == Duration.zero) ...[
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Đang tải audio…',
+                    style: TutorType.caption(color: TutorColors.ink3),
+                  ),
+                ] else
+                  Text(
+                    '${_clock(pos)} / ${_clock(dur)}',
+                    style: TutorType.caption(color: TutorColors.ink3),
+                  ),
                 IconButton(
                   tooltip: 'Đóng',
                   visualDensity: VisualDensity.compact,
@@ -647,6 +659,10 @@ class _Answer extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               'Nguồn trong bản ghi',
+              style: TutorType.caption(color: TutorColors.ink3),
+            ),
+            Text(
+              'Bấm mốc giờ để nghe lại đoạn đó.',
               style: TutorType.caption(color: TutorColors.ink3),
             ),
             for (final c in cites)
