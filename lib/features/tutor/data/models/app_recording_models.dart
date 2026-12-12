@@ -103,6 +103,8 @@ class SessionMinutesDto {
     this.difficulties = const [],
     this.usefulNotes = const [],
     this.teachingNotes = const [],
+    this.tutorComments = const [],
+    this.decisions = const [],
   });
 
   factory SessionMinutesDto.fromJson(Map<String, dynamic> j) =>
@@ -125,6 +127,8 @@ class SessionMinutesDto {
           j['teachingNotes'],
           TeachingNoteDto.fromJson,
         ).where((n) => n.content.isNotEmpty).toList(),
+        tutorComments: _strings(j['tutorComments']),
+        decisions: _strings(j['decisions']),
       );
 
   static List<String> _strings(Object? v) => v is List
@@ -161,6 +165,12 @@ class SessionMinutesDto {
   /// Gợi ý về cách dạy.
   final List<TeachingNoteDto> teachingNotes;
 
+  /// Góp ý, nhắc nhở gia sư đã nói với học sinh trong buổi (biên bản).
+  final List<String> tutorComments;
+
+  /// Điều hai bên đã chốt: lịch, bài tập về nhà, nội dung buổi sau, kiểm tra.
+  final List<String> decisions;
+
   bool get isEmpty =>
       (summary ?? '').trim().isEmpty &&
       keyPoints.isEmpty &&
@@ -170,7 +180,9 @@ class SessionMinutesDto {
       strengths.isEmpty &&
       difficulties.isEmpty &&
       usefulNotes.isEmpty &&
-      teachingNotes.isEmpty;
+      teachingNotes.isEmpty &&
+      tutorComments.isEmpty &&
+      decisions.isEmpty;
 }
 
 /// Trạng thái bản ghi + báo cáo AI khi đã có.

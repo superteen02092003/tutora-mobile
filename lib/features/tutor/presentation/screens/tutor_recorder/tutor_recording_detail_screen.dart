@@ -615,7 +615,6 @@ class _AnalysisTab extends StatelessWidget {
     final processing = s.isAiRunning || s.status == 'processing';
     final strengths = m?.strengths ?? const [];
     final difficulties = m?.difficulties ?? const [];
-    final exercises = m?.exercises ?? const [];
     final teaching = m?.teachingNotes ?? const [];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -651,10 +650,6 @@ class _AnalysisTab extends StatelessWidget {
         ],
         // Lỗ hổng Topi tìm thấy (bạn xác nhận đúng/không đúng); tự ẩn khi chưa có.
         TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
-        if (exercises.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          _ExerciseList(exercises: exercises),
-        ],
         // Bạn đã dạy tốt gì, lần sau nên làm gì (chỉ gia sư thấy).
         if (s.isSent || s.approvedAt != null)
           LessonFeedbackSections(lessonId: s.recordingId, studentName: name),
@@ -676,7 +671,6 @@ class _AnalysisTab extends StatelessWidget {
         if (!processing &&
             strengths.isEmpty &&
             difficulties.isEmpty &&
-            exercises.isEmpty &&
             teaching.isEmpty)
           const _Note(
             'Topi chưa có phân tích chữ cho buổi này. Lỗ hổng và kế hoạch buổi sau '
@@ -940,6 +934,8 @@ class _MinutesTab extends StatelessWidget {
             m.usefulNotes.isEmpty &&
             m.keyPoints.isEmpty &&
             m.followUps.isEmpty &&
+            m.tutorComments.isEmpty &&
+            m.decisions.isEmpty &&
             homework.isEmpty);
 
     return ListView(
@@ -964,7 +960,7 @@ class _MinutesTab extends StatelessWidget {
               processing
                   ? 'AI đang tóm tắt buổi học. Thường mất 1–2 phút — màn này tự cập nhật.'
                   : (m?.exercises.isNotEmpty ?? false)
-                  ? 'Chưa có tóm tắt buổi. Bài đã làm nằm ở tab Phân tích.'
+                  ? 'Chưa có tóm tắt buổi cho bản ghi này.'
                   : 'Chưa có tóm tắt buổi cho bản ghi này.',
               style: TutorType.rowSub(),
             ),
@@ -1007,6 +1003,18 @@ class _MinutesTab extends StatelessWidget {
             ],
             const SizedBox(height: 14),
           ],
+          if (m.tutorComments.isNotEmpty) ...[
+            const _SectionHead('Gia sư đã góp ý', ai: true),
+            for (final c in m.tutorComments)
+              _ListItem(
+                leading: _icon(
+                  Icons.record_voice_over_outlined,
+                  TutorColors.ink,
+                ),
+                text: c,
+              ),
+            const SizedBox(height: 14),
+          ],
           if (m.usefulNotes.isNotEmpty) ...[
             const _SectionHead('Thông tin hữu ích', ai: true),
             for (final u in m.usefulNotes)
@@ -1024,9 +1032,16 @@ class _MinutesTab extends StatelessWidget {
             for (final k in m.keyPoints) _ListItem(leading: _bullet, text: k),
             const SizedBox(height: 14),
           ],
-          if (m.followUps.isNotEmpty || homework.isNotEmpty) ...[
-            const _SectionHead('Đã chốt cho buổi sau', ai: true),
-            if (homework.isNotEmpty)
+          if (m.decisions.isNotEmpty ||
+              m.followUps.isNotEmpty ||
+              homework.isNotEmpty) ...[
+            const _SectionHead('Đã chốt', ai: true),
+            for (final dd in m.decisions)
+              _ListItem(
+                leading: _icon(Icons.check_rounded, TutorColors.ink),
+                text: dd,
+              ),
+            if (homework.isNotEmpty && m.decisions.isEmpty)
               _ListItem(
                 leading: _icon(Icons.menu_book_outlined, TutorColors.ink3),
                 text: 'Bài về nhà: $homework',
