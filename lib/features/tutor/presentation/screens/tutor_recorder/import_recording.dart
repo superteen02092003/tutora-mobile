@@ -79,9 +79,33 @@ Future<void> importRecordingForStudent(
   final seconds = await mp4DurationSeconds(file);
   if (!context.mounted) return;
   if (seconds == null || seconds < 60) {
-    say('File không đọc được hoặc ngắn hơn 1 phút. Chọn file m4a của buổi học.');
+    say(
+      'File không đọc được hoặc ngắn hơn 1 phút. Chọn file m4a của buổi học.',
+    );
     return;
   }
+
+  // Ngày dạy thật của buổi: file nhập thường là buổi đã qua, nên hỏi gia sư, gợi ý ngày tạo file.
+  // Không hỏi thì buổi mang ngày nhập, và app với Topi gọi cùng một buổi bằng hai ngày (2026-12-12).
+  final now = DateTime.now();
+  final earliest = now.subtract(const Duration(days: 180));
+  var made = file.lastModifiedSync();
+  if (made.isAfter(now) || made.isBefore(earliest)) made = now;
+  final day = await showDatePicker(
+    context: context,
+    helpText: 'Buổi học ngày nào?',
+    initialDate: made,
+    firstDate: earliest,
+    lastDate: now,
+  );
+  if (day == null || !context.mounted) return;
+  final recordedAt = DateTime(
+    day.year,
+    day.month,
+    day.day,
+    made.hour,
+    made.minute,
+  );
 
   final api = ref.read(appRecordingDatasourceProvider);
   final router = GoRouter.of(context);
@@ -113,7 +137,11 @@ Future<void> importRecordingForStudent(
     final opened = await api.startStudent(consented.studentId);
     final slot = await api.uploadUrl(opened.recordingId, opened.uploadedParts);
     await api.uploadPart(slot.url, file);
-    final status = await api.complete(opened.recordingId, seconds);
+    final status = await api.complete(
+      opened.recordingId,
+      seconds,
+      recordedAt: recordedAt.isAfter(now) ? now : recordedAt,
+    );
     navigator.pop();
     ref.invalidate(recorderPendingReviewsProvider);
     unawaited(
@@ -148,7 +176,10 @@ Future<int?> mp4DurationSeconds(File file) async {
       if (h.lengthInBytes < 8) return null;
       var size = h.getUint32(0);
       final type = String.fromCharCodes([
-        h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7),
+        h.getUint8(4),
+        h.getUint8(5),
+        h.getUint8(6),
+        h.getUint8(7),
       ]);
       var header = 8;
       if (size == 1) {

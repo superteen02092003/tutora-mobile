@@ -126,11 +126,16 @@ class AppRecordingDatasource {
   // POST /recording/app/{recordingId}/complete
   Future<AppRecordingStatusDto> complete(
     String recordingId,
-    int durationSec,
-  ) async {
+    int durationSec, {
+    DateTime? recordedAt,
+  }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/recording/app/$recordingId/complete',
-      data: {'durationSec': durationSec},
+      data: {
+        'durationSec': durationSec,
+        if (recordedAt != null)
+          'recordedAt': recordedAt.toUtc().toIso8601String(),
+      },
     );
     return AppRecordingStatusDto.fromJson(
       res.data?['content'] as Map<String, dynamic>? ?? const {},
