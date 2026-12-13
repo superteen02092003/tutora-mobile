@@ -995,6 +995,16 @@ class _ExerciseRow extends StatelessWidget {
 
 // ── Tóm tắt buổi ─────────────────────────────────────────────────────────────
 
+/// Ô bài về nhà gửi phụ huynh có thể là câu báo "không có bài". Câu đó không phải điều đã chốt,
+/// nên tab của gia sư không hiện (Khanh 2026-12-13).
+@visibleForTesting
+bool namesHomework(String homework) =>
+    homework.isNotEmpty &&
+    !RegExp(
+      r'^(Bản ghi chưa ghi nhận|Không có bài|Không có\.?$)',
+      caseSensitive: false,
+    ).hasMatch(homework);
+
 class _MinutesTab extends StatelessWidget {
   const _MinutesTab({required this.status});
 
@@ -1025,6 +1035,7 @@ class _MinutesTab extends StatelessWidget {
     final processing = status.isAiRunning || status.status == 'processing';
     final summary = (m?.summary ?? '').trim();
     final homework = (_pick(status.zaloHomework, status.homework) ?? '').trim();
+    final hasHomework = namesHomework(homework);
     // "Bài đã làm" nằm ở tab Báo cáo (board V56-LessonDetail).
     final empty =
         m == null ||
@@ -1133,14 +1144,14 @@ class _MinutesTab extends StatelessWidget {
           ],
           if (m.decisions.isNotEmpty ||
               m.followUps.isNotEmpty ||
-              homework.isNotEmpty) ...[
+              hasHomework) ...[
             const _SectionHead('Đã chốt', ai: true),
             for (final dd in m.decisions)
               _ListItem(
                 leading: _icon(Icons.check_rounded, TutorColors.ink),
                 text: dd,
               ),
-            if (homework.isNotEmpty && m.decisions.isEmpty)
+            if (hasHomework && m.decisions.isEmpty)
               _ListItem(
                 leading: _icon(Icons.menu_book_outlined, TutorColors.ink3),
                 text: 'Bài về nhà: $homework',
