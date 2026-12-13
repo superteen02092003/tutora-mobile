@@ -101,6 +101,13 @@ enum TopiLevel {
 
 // ── Kế hoạch trước buổi (plan) ───────────────────────────────────────────────
 
+/// topi-v2 ghi mốc là chữ `t` ("0:31:19"), không có `ts`.
+int? _clockSeconds(String? t) {
+  final parts = t?.split(':').map(int.tryParse).toList();
+  if (parts == null || parts.contains(null)) return null;
+  return parts.fold<int>(0, (sum, p) => sum * 60 + p!);
+}
+
 class TopiGap {
   const TopiGap({
     required this.rank,
@@ -111,6 +118,8 @@ class TopiGap {
     this.role,
     this.seenInLessons,
     this.level,
+    this.nameOpen = false,
+    this.moments = const [],
   });
 
   factory TopiGap.fromJson(Map<String, dynamic> j, int index) => TopiGap(
@@ -122,6 +131,10 @@ class TopiGap {
     role: _str(j, 'role'),
     seenInLessons: _int(j, 'seen_in_lessons'),
     level: TopiLevel.parse(_str(j, 'level')),
+    nameOpen: _list(_get(j, 'names')).length > 1,
+    moments: [
+      for (final m in _list(_get(j, 'moments'))) ?_clockSeconds(_str(m, 't')),
+    ],
   );
 
   final int rank;
@@ -136,6 +149,12 @@ class TopiGap {
 
   /// Không có trong hợp đồng v1 — đọc nếu backend gắn thêm.
   final TopiLevel? level;
+
+  /// Các lần đọc cùng thấy em vướng nhưng gọi tên kỹ năng khác nhau (`names`): tiêu đề đã ghi hai khả năng.
+  final bool nameOpen;
+
+  /// Giây của từng lúc em vướng, tính từ đầu buổi.
+  final List<int> moments;
 }
 
 class TopiAsk {
@@ -177,16 +196,31 @@ class TopiStep {
 }
 
 class TopiPlan {
-  const TopiPlan({this.gaps = const [], this.steps = const []});
+  const TopiPlan({
+    this.gaps = const [],
+    this.steps = const [],
+    this.runsRead,
+    this.runsAsked,
+  });
 
   factory TopiPlan.fromJson(Map<String, dynamic> j) {
     final gaps = _list(_get(j, 'gaps'));
+    final runs = _map(_get(j, 'runs'));
     return TopiPlan(
       gaps: [for (var i = 0; i < gaps.length; i++) TopiGap.fromJson(gaps[i], i)]
         ..sort((a, b) => a.rank.compareTo(b.rank)),
       steps: _list(_get(j, 'steps')).map(TopiStep.fromJson).toList(),
+      runsRead: runs == null ? null : _int(runs, 'read'),
+      runsAsked: runs == null ? null : _int(runs, 'asked'),
     );
   }
+
+  /// Topi đọc một buổi nhiều lần rồi bỏ phiếu (`runs`); thiếu lần đọc thì kết quả kém chắc hơn.
+  final int? runsRead;
+  final int? runsAsked;
+
+  bool get readShort =>
+      runsRead != null && runsAsked != null && runsRead! < runsAsked!;
 
   final List<TopiGap> gaps;
   final List<TopiStep> steps;
@@ -217,13 +251,6 @@ class TopiTip {
       quote: _str(j, 'quote'),
       ts: _int(j, 'ts') ?? _clockSeconds(_str(j, 't')),
     );
-  }
-
-  /// topi-v2 ghi mốc là chữ `t` ("0:31:19"), không có `ts`.
-  static int? _clockSeconds(String? t) {
-    final parts = t?.split(':').map(int.tryParse).toList();
-    if (parts == null || parts.contains(null)) return null;
-    return parts.fold<int>(0, (sum, p) => sum * 60 + p!);
   }
 }
 

@@ -668,6 +668,18 @@ class _AnalysisTab extends StatelessWidget {
 String _tipText(TopiTip t) =>
     t.ts == null ? t.text : '${reportClock(t.ts!)} · ${t.text}';
 
+/// Tối đa 3 lúc em vướng, cách nhau ít nhất 1 phút: "26:34, 33:09".
+String openGapTimes(List<int> seconds) {
+  final out = <int>[];
+  for (final s in [...seconds]..sort()) {
+    if (out.length < 3 && (out.isEmpty || s - out.last >= 60)) out.add(s);
+  }
+  return out.map(reportClock).join(', ');
+}
+
+String openGapLine(List<int> seconds) =>
+    'Em vướng ở ${openGapTimes(seconds)}. Topi chưa chắc vì sao, bạn hỏi em để xác định.';
+
 /// "Buổi sau bạn nên": lời khuyên của Topi (try_next, talk_more) rồi ghi chú trong báo cáo.
 class _NextLessonAdvice extends ConsumerWidget {
   const _NextLessonAdvice({required this.lessonId, required this.teaching});
@@ -751,15 +763,24 @@ class _TopiGapsAndTips extends ConsumerWidget {
           for (final g in gaps)
             _ListItem(
               leading: _AnalysisTab._icon(
-                Icons.report_gmailerrorred_rounded,
+                g.nameOpen
+                    ? Icons.help_outline_rounded
+                    : Icons.report_gmailerrorred_rounded,
                 TutorColors.ink,
               ),
               text: [
                 if (g.title != null) g.title!,
                 if (g.wrong != null) g.wrong!,
+                // S39 (Khanh 2026-12-13): chưa chắc tên thì chỉ chỗ để bạn nghe lại và tự xác định.
+                if (g.nameOpen && g.moments.isNotEmpty) openGapLine(g.moments),
                 if ((g.seenInLessons ?? 0) > 1)
                   'Đã gặp ${g.seenInLessons} buổi.',
               ].join('\n'),
+            ),
+          if (topi?.plan?.readShort ?? false)
+            _Note(
+              'Topi chỉ đọc được ${topi!.plan!.runsRead}/${topi.plan!.runsAsked} '
+              'lần, nên kết quả buổi này kém chắc hơn.',
             ),
           const SizedBox(height: 14),
         ],
