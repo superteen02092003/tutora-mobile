@@ -655,10 +655,7 @@ class _AnalysisTab extends StatelessWidget {
           ),
           padding: const EdgeInsets.only(top: 20),
         ),
-        if (!processing &&
-            strengths.isEmpty &&
-            difficulties.isEmpty &&
-            teaching.isEmpty)
+        if (!processing && m == null)
           const _Note(
             'Topi chưa có phân tích chữ cho buổi này. Lỗ hổng và kế hoạch buổi sau '
             'hiện ở đây khi Topi đọc xong bản ghi.',
