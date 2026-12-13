@@ -46,6 +46,20 @@ void main() {
     expect(done.isAiSlow(end.add(const Duration(hours: 5))), isFalse);
   });
 
+  test('imported past lesson: AI slow counts from the upload, not the lesson', () {
+    final lessonEnd = DateTime(2026, 12, 11, 14);
+    final uploaded = DateTime(2026, 12, 13, 12, 53);
+    final s = AppRecordingStatusDto.fromJson({
+      'recordingId': 'r1',
+      'status': 'processing',
+      'aiStatus': 'pending',
+      'endedAt': lessonEnd.toUtc().toIso8601String(),
+      'updatedAt': uploaded.toUtc().toIso8601String(),
+    });
+    expect(s.isAiSlow(uploaded.add(const Duration(minutes: 2))), isFalse);
+    expect(s.isAiSlow(uploaded.add(const Duration(minutes: 31))), isTrue);
+  });
+
   test('push types for report ready and AI failed', () {
     expect(lessonReportReadyType, 'lesson_report_ai_fill_ready');
     expect(lessonReportFailedType, 'lesson_report_ai_failed');
