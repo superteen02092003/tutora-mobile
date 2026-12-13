@@ -641,17 +641,8 @@ class _AnalysisTab extends StatelessWidget {
             ),
           const SizedBox(height: 14),
         ],
-        if (difficulties.isNotEmpty) ...[
-          const _SectionHead('Em cần cải thiện', ai: true),
-          for (final t in difficulties)
-            _ListItem(
-              leading: _icon(Icons.error_outline_rounded, TutorColors.ink3),
-              text: t,
-            ),
-          const SizedBox(height: 14),
-        ],
         // Lỗ hổng em gặp và bạn đã dạy tốt gì (Khanh 2026-12-13); tự ẩn khi chưa có.
-        _TopiGapsAndTips(lessonId: s.recordingId),
+        _TopiGapsAndTips(lessonId: s.recordingId, difficulties: difficulties),
         // Lỗ hổng Topi đề xuất để bạn xác nhận đúng/không đúng; tự ẩn khi chưa có.
         TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
         _NextLessonAdvice(lessonId: s.recordingId, teaching: teaching),
@@ -721,24 +712,43 @@ class _NextLessonAdvice extends ConsumerWidget {
 
 /// Lỗ hổng học sinh gặp (plan.gaps) và điều bạn đã dạy tốt (tips.did_well).
 class _TopiGapsAndTips extends ConsumerWidget {
-  const _TopiGapsAndTips({required this.lessonId});
+  const _TopiGapsAndTips({required this.lessonId, required this.difficulties});
 
   final String lessonId;
+
+  /// Chỗ khó trong báo cáo: chỉ dùng khi buổi chưa có lỗ hổng của Topi, để không nói một ý hai lần
+  /// (Khanh 2026-12-13: bỏ mục "Em cần cải thiện").
+  final List<String> difficulties;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final flags = ref.watch(topiFlagsNowProvider);
-    if (!flags.any) return const SizedBox.shrink();
-    final topi = ref.watch(lessonTopiProvider(lessonId)).valueOrNull;
+    final topi = flags.any
+        ? ref.watch(lessonTopiProvider(lessonId)).valueOrNull
+        : null;
     final gaps = flags.plan
         ? (topi?.plan?.gaps ?? const <TopiGap>[])
         : const <TopiGap>[];
     final tips = flags.tips ? topi?.tips : null;
     final good = [if (tips?.didWell != null) tips!.didWell!];
-    if (gaps.isEmpty && good.isEmpty) return const SizedBox.shrink();
+    if (gaps.isEmpty && good.isEmpty && difficulties.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (gaps.isEmpty && difficulties.isNotEmpty) ...[
+          const _SectionHead('Lỗ hổng em gặp', ai: true),
+          for (final t in difficulties)
+            _ListItem(
+              leading: _AnalysisTab._icon(
+                Icons.report_gmailerrorred_rounded,
+                TutorColors.ink,
+              ),
+              text: t,
+            ),
+          const SizedBox(height: 14),
+        ],
         if (gaps.isNotEmpty) ...[
           const _SectionHead('Lỗ hổng em gặp', ai: true),
           for (final g in gaps)
@@ -1096,7 +1106,7 @@ class _MinutesTab extends StatelessWidget {
             const SizedBox(height: 14),
           ],
           if (m.tutorComments.isNotEmpty) ...[
-            const _SectionHead('Gia sư đã góp ý', ai: true),
+            const _SectionHead('Bạn đã góp ý', ai: true),
             for (final c in m.tutorComments)
               _ListItem(
                 leading: _icon(
