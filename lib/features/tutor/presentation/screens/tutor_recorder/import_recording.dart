@@ -67,11 +67,15 @@ Future<void> importRecordingForStudent(
   final consented = await ensureRecordingConsent(context, ref, student);
   if (consented == null || !context.mounted) return;
 
-  final picked = await FilePicker.pickFiles(
-    dialogTitle: 'Chọn file ghi âm buổi học',
-    type: FileType.custom,
-    allowedExtensions: const ['m4a', 'mp4'],
-  );
+  // Android lọc theo kiểu MIME: đuôi m4a thành audio/mpeg, còn file ghi âm thật là audio/mp4 nên bị
+  // mờ, không chọn được (2026-12-13). Hiện mọi file; mp4DurationSeconds bên dưới loại file sai.
+  final picked = Platform.isAndroid
+      ? await FilePicker.pickFiles(dialogTitle: 'Chọn file ghi âm buổi học')
+      : await FilePicker.pickFiles(
+          dialogTitle: 'Chọn file ghi âm buổi học',
+          type: FileType.custom,
+          allowedExtensions: const ['m4a', 'mp4'],
+        );
   final path = picked?.files.single.path;
   if (path == null || !context.mounted) return;
 
