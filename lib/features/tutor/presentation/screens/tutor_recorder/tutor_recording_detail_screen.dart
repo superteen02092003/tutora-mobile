@@ -654,12 +654,7 @@ class _AnalysisTab extends StatelessWidget {
         _TopiGapsAndTips(lessonId: s.recordingId),
         // Lỗ hổng Topi đề xuất để bạn xác nhận đúng/không đúng; tự ẩn khi chưa có.
         TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
-        if (teaching.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          const _SectionHead('Buổi sau bạn nên'),
-          for (final (i, n) in teaching.indexed)
-            _TeachingNoteCard(note: n, sage: i == 0),
-        ],
+        _NextLessonAdvice(lessonId: s.recordingId, teaching: teaching),
         // Kế hoạch buổi sau của Topi (kiểm tra đầu buổi, bài luyện); tự ẩn khi chưa có.
         TopiBeforeLessonEntry(
           args: BeforeLessonArgs(
@@ -682,6 +677,48 @@ class _AnalysisTab extends StatelessWidget {
   }
 }
 
+String _tipText(TopiTip t) =>
+    t.ts == null ? t.text : '${reportClock(t.ts!)} · ${t.text}';
+
+/// "Buổi sau bạn nên": lời khuyên của Topi (try_next, talk_more) rồi ghi chú trong báo cáo.
+class _NextLessonAdvice extends ConsumerWidget {
+  const _NextLessonAdvice({required this.lessonId, required this.teaching});
+
+  final String lessonId;
+  final List<TeachingNoteDto> teaching;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tips = ref.watch(topiFlagsNowProvider).tips
+        ? ref.watch(lessonTopiProvider(lessonId)).valueOrNull?.tips
+        : null;
+    final advice = [
+      if (tips?.tryNext != null) tips!.tryNext!,
+      if (tips?.talkMore != null) tips!.talkMore!,
+    ];
+    if (advice.isEmpty && teaching.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 14),
+        _SectionHead('Buổi sau bạn nên', ai: advice.isNotEmpty),
+        for (final t in advice)
+          _ListItem(
+            leading: _AnalysisTab._icon(
+              Icons.lightbulb_outline_rounded,
+              TutorColors.ink,
+            ),
+            text: _tipText(t),
+          ),
+        if (advice.isNotEmpty && teaching.isNotEmpty)
+          const SizedBox(height: 14),
+        for (final (i, n) in teaching.indexed)
+          _TeachingNoteCard(note: n, sage: i == 0),
+      ],
+    );
+  }
+}
+
 /// Lỗ hổng học sinh gặp (plan.gaps) và điều bạn đã dạy tốt (tips.did_well).
 class _TopiGapsAndTips extends ConsumerWidget {
   const _TopiGapsAndTips({required this.lessonId});
@@ -697,10 +734,7 @@ class _TopiGapsAndTips extends ConsumerWidget {
         ? (topi?.plan?.gaps ?? const <TopiGap>[])
         : const <TopiGap>[];
     final tips = flags.tips ? topi?.tips : null;
-    final good = [
-      if (tips?.didWell != null) tips!.didWell!,
-      if (tips?.talkMore != null) tips!.talkMore!,
-    ];
+    final good = [if (tips?.didWell != null) tips!.didWell!];
     if (gaps.isEmpty && good.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -730,7 +764,7 @@ class _TopiGapsAndTips extends ConsumerWidget {
                 Icons.thumb_up_alt_outlined,
                 TutorColors.ink,
               ),
-              text: t.ts == null ? t.text : '${reportClock(t.ts!)} · ${t.text}',
+              text: _tipText(t),
             ),
           const SizedBox(height: 14),
         ],

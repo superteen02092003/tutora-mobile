@@ -215,8 +215,15 @@ class TopiTip {
       text: text,
       seg: _int(j, 'seg'),
       quote: _str(j, 'quote'),
-      ts: _int(j, 'ts'),
+      ts: _int(j, 'ts') ?? _clockSeconds(_str(j, 't')),
     );
+  }
+
+  /// topi-v2 ghi mốc là chữ `t` ("0:31:19"), không có `ts`.
+  static int? _clockSeconds(String? t) {
+    final parts = t?.split(':').map(int.tryParse).toList();
+    if (parts == null || parts.contains(null)) return null;
+    return parts.fold<int>(0, (sum, p) => sum * 60 + p!);
   }
 }
 
