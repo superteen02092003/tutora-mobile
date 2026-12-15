@@ -12,8 +12,10 @@ import 'package:tutora/features/tutor/data/models/topi_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/lesson_recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/recording_target.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_before_lesson_screen.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/topi_chat_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_journal_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_student_form_screen.dart';
@@ -92,6 +94,22 @@ class TutorStudentDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: TutorColors.bg,
+      // "Hỏi Topi" nổi trên hồ sơ học sinh: hỏi về em qua mọi buổi; nhắc ngày trong câu hỏi
+      // ("buổi 4/12") thì Topi đọc bản ghi buổi đó. Đặt trên chân màn ghi âm.
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 150),
+        child: FloatingActionButton.extended(
+          heroTag: 'ask-topi-$studentId',
+          onPressed: () => TopiChatScreen.open(
+            context,
+            TopiChatArgs(studentId: studentId, subtitle: student.fullName),
+          ),
+          backgroundColor: TutorColors.primary,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.chat_bubble_outline_rounded),
+          label: const Text('Hỏi Topi'),
+        ),
+      ),
       body: DecoratedBox(
         decoration: TutorSurface.paper,
         child: SafeArea(
@@ -309,6 +327,9 @@ class TutorStudentDetailScreen extends ConsumerWidget {
                 onRecord: student.isDeclined
                     ? null
                     : () => startStudentRecording(context, ref, student),
+                onImport: student.isDeclined
+                    ? null
+                    : () => importRecordingForStudent(context, ref, student),
               ),
             ],
           ),
@@ -599,12 +620,18 @@ class _GapsBlock extends ConsumerWidget {
   }
 }
 
-/// Chân màn: dòng khoá "đồng ý ghi âm" và nút "Ghi âm buổi học".
+/// Chân màn: dòng khoá "đồng ý ghi âm", nút "Ghi âm buổi học" và "Nhập file
+/// ghi âm" (file ghi bằng máy khác, handoff 2026-12-10).
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.student, required this.onRecord});
+  const _BottomBar({
+    required this.student,
+    required this.onRecord,
+    required this.onImport,
+  });
 
   final RecorderStudentDto student;
   final VoidCallback? onRecord;
+  final VoidCallback? onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -659,6 +686,13 @@ class _BottomBar extends StatelessWidget {
             icon: const Icon(Icons.mic_none_rounded, size: 18),
             onPressed: onRecord,
           ),
+          const SizedBox(height: 8),
+          CanvasCta(
+            label: 'Nhập file ghi âm',
+            icon: const Icon(Icons.upload_file_rounded, size: 18),
+            secondary: true,
+            onPressed: onImport,
+          ),
         ],
       ),
     );
@@ -676,31 +710,18 @@ String _range(RecorderStudentDto s) {
   return '${d(from)} – ${d(until)} · ${countScheduledLessons(s.schedule, from, until)} buổi';
 }
 
-/// Bấm ghi cho học sinh ngoài nền tảng. Chưa có đồng ý thì hỏi gia sư xác nhận
-/// trước (lưu lại vào hồ sơ), từ chối thì chặn.
-///
-/// [onBeforeStart] chạy ngay trước khi mở màn "Đang ghi" — sheet chọn buổi
-/// dùng nó để tự đóng, sau khi mọi hộp thoại (cần `ref` còn sống) đã xong.
-Future<void> startStudentRecording(
+/// Phụ huynh phải đồng ý trước khi ghi âm hoặc nhập file ghi âm: chưa có thì
+/// hiện lời đồng ý và lưu lại. Trả về học sinh đã cập nhật, null khi gia sư
+/// huỷ hoặc chưa lưu được.
+Future<RecorderStudentDto?> ensureRecordingConsent(
   BuildContext context,
   WidgetRef ref,
-  RecorderStudentDto student, {
-  VoidCallback? onBeforeStart,
-}) async {
-  final router = GoRouter.of(context);
-  if (ref.read(lessonRecordingProvider).isRecording) {
-    final target = ref.read(lessonRecordingProvider.notifier).target;
-    onBeforeStart?.call();
-    if (target != null) {
-      unawaited(router.push(AppRoutes.tutorRecording, extra: target));
-    }
-    return;
-  }
-
+  RecorderStudentDto student,
+) async {
   var s = student;
   if (!s.hasConsent || s.needsReconsent) {
     final ok = await showConsentTextDialog(context, askConfirm: true);
-    if (ok != true || !context.mounted) return;
+    if (ok != true || !context.mounted) return null;
     try {
       s = await ref
           .read(recorderDatasourceProvider)
@@ -725,9 +746,35 @@ Future<void> startStudentRecording(
           ),
         );
       }
-      return;
+      return null;
     }
   }
+  return s;
+}
+
+/// Bấm ghi cho học sinh ngoài nền tảng. Chưa có đồng ý thì hỏi gia sư xác nhận
+/// trước (lưu lại vào hồ sơ), từ chối thì chặn.
+///
+/// [onBeforeStart] chạy ngay trước khi mở màn "Đang ghi" — sheet chọn buổi
+/// dùng nó để tự đóng, sau khi mọi hộp thoại (cần `ref` còn sống) đã xong.
+Future<void> startStudentRecording(
+  BuildContext context,
+  WidgetRef ref,
+  RecorderStudentDto student, {
+  VoidCallback? onBeforeStart,
+}) async {
+  final router = GoRouter.of(context);
+  if (ref.read(lessonRecordingProvider).isRecording) {
+    final target = ref.read(lessonRecordingProvider.notifier).target;
+    onBeforeStart?.call();
+    if (target != null) {
+      unawaited(router.push(AppRoutes.tutorRecording, extra: target));
+    }
+    return;
+  }
+
+  final s = await ensureRecordingConsent(context, ref, student);
+  if (s == null || !context.mounted) return;
 
   onBeforeStart?.call();
   unawaited(

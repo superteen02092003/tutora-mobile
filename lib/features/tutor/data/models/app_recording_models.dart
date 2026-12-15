@@ -103,6 +103,8 @@ class SessionMinutesDto {
     this.difficulties = const [],
     this.usefulNotes = const [],
     this.teachingNotes = const [],
+    this.tutorComments = const [],
+    this.decisions = const [],
   });
 
   factory SessionMinutesDto.fromJson(Map<String, dynamic> j) =>
@@ -125,6 +127,8 @@ class SessionMinutesDto {
           j['teachingNotes'],
           TeachingNoteDto.fromJson,
         ).where((n) => n.content.isNotEmpty).toList(),
+        tutorComments: _strings(j['tutorComments']),
+        decisions: _strings(j['decisions']),
       );
 
   static List<String> _strings(Object? v) => v is List
@@ -161,6 +165,12 @@ class SessionMinutesDto {
   /// Gợi ý về cách dạy.
   final List<TeachingNoteDto> teachingNotes;
 
+  /// Góp ý, nhắc nhở gia sư đã nói với học sinh trong buổi (biên bản).
+  final List<String> tutorComments;
+
+  /// Điều hai bên đã chốt: lịch, bài tập về nhà, nội dung buổi sau, kiểm tra.
+  final List<String> decisions;
+
   bool get isEmpty =>
       (summary ?? '').trim().isEmpty &&
       keyPoints.isEmpty &&
@@ -170,7 +180,9 @@ class SessionMinutesDto {
       strengths.isEmpty &&
       difficulties.isEmpty &&
       usefulNotes.isEmpty &&
-      teachingNotes.isEmpty;
+      teachingNotes.isEmpty &&
+      tutorComments.isEmpty &&
+      decisions.isEmpty;
 }
 
 /// Trạng thái bản ghi + báo cáo AI khi đã có.
@@ -204,6 +216,7 @@ class AppRecordingStatusDto {
     this.scheduledStart,
     this.startedAt,
     this.endedAt,
+    this.updatedAt,
     this.approvedAt,
     this.sentAt,
     this.transcript,
@@ -243,6 +256,7 @@ class AppRecordingStatusDto {
         scheduledStart: _t(j['scheduledStart']),
         startedAt: _t(j['startedAt']),
         endedAt: _t(j['endedAt']),
+        updatedAt: _t(j['updatedAt']),
         approvedAt: _t(j['approvedAt']),
         sentAt: _t(j['sentAt']),
         transcript: j['transcript'] as String?,
@@ -286,6 +300,9 @@ class AppRecordingStatusDto {
   final DateTime? scheduledStart;
   final DateTime? startedAt;
   final DateTime? endedAt;
+
+  /// Lần đổi trạng thái gần nhất; null khi backend cũ.
+  final DateTime? updatedAt;
   final DateTime? approvedAt;
   final DateTime? sentAt;
 
@@ -342,9 +359,12 @@ class AppRecordingStatusDto {
   /// AI chưa xong sau [aiSlowAfter] kể từ khi buổi kết thúc: báo cho gia sư thay
   /// vì để "AI đang viết" mãi (Gemini hỏng 2026-11-06 mà không ai thấy).
   bool isAiSlow([DateTime? now]) {
+    // File nhập mang ngày dạy cũ: endedAt lùi về hôm đó, nên lấy mốc muộn hơn (2026-12-13).
     final end = endedAt;
     if (!(isAiRunning || status == 'processing') || end == null) return false;
-    return (now ?? DateTime.now()).difference(end) > aiSlowAfter;
+    final up = updatedAt;
+    final since = up != null && up.isAfter(end) ? up : end;
+    return (now ?? DateTime.now()).difference(since) > aiSlowAfter;
   }
 
   bool get isAiDone => aiStatus == 'completed';
