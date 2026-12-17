@@ -11,6 +11,7 @@ import 'package:tutora/core/network/interceptors/auth_interceptor.dart'
 import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/core/utils/jwt_utils.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
 import 'package:tutora/shared/providers/notification_provider.dart';
 
 /// Push nhắc trước buổi học recorder (phase1-api E), referenceId = lessonId.
@@ -28,6 +29,29 @@ const lessonReportFailedType = 'lesson_report_ai_failed';
 void openRecorderForReminder(GoRouter router, {bool resetToHome = false}) {
   if (resetToHome) router.go(AppRoutes.tutorHome);
   unawaited(router.push(AppRoutes.tutorRecorder));
+}
+
+/// Thông báo về báo cáo của một buổi (AI viết xong hoặc lỗi) mở đúng buổi đó;
+/// [lessonId] là referenceId. Trước 2026-12-18 chạm vào không mở gì, và trang
+/// chủ chỉ có các buổi trong 14 ngày gần nhất.
+bool openLessonForReport(
+  GoRouter router,
+  String? type,
+  String? lessonId, {
+  bool resetToHome = false,
+}) {
+  if (type != lessonReportReadyType && type != lessonReportFailedType) {
+    return false;
+  }
+  if (lessonId == null || lessonId.isEmpty) return false;
+  if (resetToHome) router.go(AppRoutes.tutorHome);
+  unawaited(
+    router.push(
+      AppRoutes.tutorRecordingDetail,
+      extra: RecordingDetailArgs(recordingId: lessonId),
+    ),
+  );
+  return true;
 }
 
 const _androidChannel = AndroidNotificationChannel(
@@ -139,7 +163,11 @@ class FcmNotificationHandler {
       openRecorderForReminder(GoRouter.of(context), resetToHome: true);
       return;
     }
-    GoRouter.of(context).go(path);
+    final router = GoRouter.of(context);
+    if (openLessonForReport(router, type, referenceId, resetToHome: true)) {
+      return;
+    }
+    router.go(path);
   }
 
   Future<String?> _resolvePath(String type, String referenceId) async {
@@ -162,8 +190,8 @@ class FcmNotificationHandler {
       case recorderLessonReminderType:
         return AppRoutes.tutorRecorder;
 
-      // Báo cáo AI xong, hoặc AI lỗi: trang chủ có dòng "Cần bạn duyệt" /
-      // "AI lỗi · bạn tự viết báo cáo" của buổi đó.
+      // Báo cáo AI xong, hoặc AI lỗi: buổi đó mở trên Trang chủ, xem
+      // [openLessonForReport].
       case lessonReportReadyType:
       case lessonReportFailedType:
         return AppRoutes.tutorHome;

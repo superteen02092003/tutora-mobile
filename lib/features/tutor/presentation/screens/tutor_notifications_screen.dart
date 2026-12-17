@@ -41,12 +41,15 @@ class _TutorNotificationsScreenState
     super.dispose();
   }
 
-  /// Đánh dấu đã đọc; thông báo nhắc buổi học mở luồng ghi âm.
+  /// Đánh dấu đã đọc; thông báo nhắc buổi học mở luồng ghi âm, thông báo
+  /// báo cáo mở buổi đó.
   void _open(NotificationDto item) {
     unawaited(ref.read(notificationProvider.notifier).markRead(item.id));
     if (item.type == recorderLessonReminderType) {
       openRecorderForReminder(GoRouter.of(context));
+      return;
     }
+    openLessonForReport(GoRouter.of(context), item.type, item.referenceId);
   }
 
   @override
