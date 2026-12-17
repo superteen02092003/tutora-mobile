@@ -57,11 +57,13 @@ class _ImportOrderSheetState extends State<ImportOrderSheet> {
   Widget build(BuildContext context) {
     final problem = importProblem(_files);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         TutorSurface.gutter,
         0,
         TutorSurface.gutter,
-        20,
+        // useSafeArea của sheet không tính cạnh dưới: nút đè lên thanh điều
+        // hướng của máy.
+        20 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 import 'package:tutora/features/tutor/data/models/tutor_dashboard_models.dart';
@@ -8,7 +9,10 @@ import 'package:tutora/features/tutor/presentation/providers/tutor_lesson_provid
 /// và màn học sinh cùng đọc — tải một lần, làm mới bằng
 /// [reloadRecorderStudentData].
 final recorderStudentsProvider = FutureProvider<List<RecorderStudentDto>>(
-  (ref) => ref.read(recorderDatasourceProvider).students(),
+  (ref) {
+    ref.watch(accountEpochProvider);
+    return ref.read(recorderDatasourceProvider).students();
+  },
 );
 
 /// Tải lại dữ liệu học sinh ngoài nền tảng ngay sau khi thêm / sửa / xoá.
@@ -43,6 +47,7 @@ recorderStudentLessonsProvider = FutureProvider.autoDispose
 final recorderPendingReviewsProvider = FutureProvider<List<RecorderLessonDto>>((
   ref,
 ) async {
+  ref.watch(accountEpochProvider);
   final from = DateTime.now().subtract(const Duration(days: 14));
   final all = await ref.read(recorderDatasourceProvider).lessons(from: from);
   return all
@@ -61,6 +66,7 @@ final recorderTodayLessonsProvider = FutureProvider<List<TutorTodaySessionDto>>(
   (
     ref,
   ) async {
+    ref.watch(accountEpochProvider);
     final now = DateTime.now();
     final dayStart = DateTime(now.year, now.month, now.day);
     final list = await ref

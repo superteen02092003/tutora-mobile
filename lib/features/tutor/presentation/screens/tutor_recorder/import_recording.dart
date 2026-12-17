@@ -163,13 +163,7 @@ Future<void> _pickAndUpload(
     lastDate: now,
   );
   if (day == null || !context.mounted) return;
-  final recordedAt = DateTime(
-    day.year,
-    day.month,
-    day.day,
-    made.hour,
-    made.minute,
-  );
+  final recordedAt = importStart(day, made, consented.schedule);
 
   final router = GoRouter.of(context);
   // Việc tải nằm ngoài hộp thoại: vẽ lại hộp thoại không làm mất chỗ đang tải.

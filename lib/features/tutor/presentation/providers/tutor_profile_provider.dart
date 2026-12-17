@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/features/tutor/data/datasources/tutor_profile_datasource.dart';
 import 'package:tutora/features/tutor/data/models/tutor_profile_models.dart';
 
@@ -210,9 +211,12 @@ class TutorProfileNotifier extends StateNotifier<TutorProfileState> {
 
 final tutorProfileProvider =
     StateNotifierProvider<TutorProfileNotifier, TutorProfileState>(
-      (ref) => TutorProfileNotifier(
-        ref.read(tutorProfileDatasourceProvider),
-      ),
+      (ref) {
+        ref.watch(accountEpochProvider);
+        return TutorProfileNotifier(
+          ref.read(tutorProfileDatasourceProvider),
+        );
+      },
     );
 
 /// Hồ sơ nghề nghiệp gia sư (headline, bio, hình thức dạy).

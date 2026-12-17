@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/features/tutor/data/datasources/topi_datasource.dart';
 import 'package:tutora/features/tutor/data/models/topi_models.dart';
 
 /// Cờ Topi v1. Không autoDispose: đọc một lần khi mở app, mọi màn dùng chung.
 /// Lỗi mạng hay backend cũ chưa có endpoint → tắt hết, app chạy như trước.
 final topiFlagsProvider = FutureProvider<TopiFlags>((ref) async {
+  ref.watch(accountEpochProvider);
   try {
     return await ref.read(topiDatasourceProvider).getFlags();
   } on Object catch (e) {

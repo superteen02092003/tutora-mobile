@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart';
 import 'package:tutora/features/tutor/data/datasources/tutor_lesson_datasource.dart';
 import 'package:tutora/features/tutor/data/models/tutor_lesson_models.dart';
@@ -60,7 +61,10 @@ class TutorScheduleNotifier extends StateNotifier<TutorScheduleState> {
 
 final tutorScheduleProvider =
     StateNotifierProvider<TutorScheduleNotifier, TutorScheduleState>(
-      (ref) => TutorScheduleNotifier(ref.read(tutorLessonDatasourceProvider)),
+      (ref) {
+        ref.watch(accountEpochProvider);
+        return TutorScheduleNotifier(ref.read(tutorLessonDatasourceProvider));
+      },
     );
 
 // Lesson list (FE13)
@@ -111,7 +115,10 @@ class TutorLessonListNotifier extends StateNotifier<TutorLessonListState> {
 
 final tutorLessonListProvider =
     StateNotifierProvider<TutorLessonListNotifier, TutorLessonListState>(
-      (ref) => TutorLessonListNotifier(ref.read(tutorLessonDatasourceProvider)),
+      (ref) {
+        ref.watch(accountEpochProvider);
+        return TutorLessonListNotifier(ref.read(tutorLessonDatasourceProvider));
+      },
     );
 
 // Availability (FE14
@@ -193,8 +200,12 @@ class TutorAvailabilityNotifier extends StateNotifier<TutorAvailabilityState> {
 
 final tutorAvailabilityProvider =
     StateNotifierProvider<TutorAvailabilityNotifier, TutorAvailabilityState>(
-      (ref) =>
-          TutorAvailabilityNotifier(ref.read(tutorLessonDatasourceProvider)),
+      (ref) {
+        ref.watch(accountEpochProvider);
+        return TutorAvailabilityNotifier(
+          ref.read(tutorLessonDatasourceProvider),
+        );
+      },
     );
 
 /// Danh sách lớp (booking) — nguồn cho tab "Lớp" ở màn Lịch dạy.

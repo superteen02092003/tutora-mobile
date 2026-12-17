@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
+import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 
 /// Phần không có giao diện của "Nhập file ghi âm": thứ tự file, giới hạn, cách
 /// cắt mẩu và vòng tải lên.
@@ -471,4 +472,39 @@ class _Failure implements Exception {
 
   final String message;
   final bool retry;
+}
+
+/// Giờ bắt đầu của buổi nhập trong [day]: giờ [made] viết trong file, trừ khi
+/// hôm đó có lịch học mà giờ ấy lệch lịch quá hai tiếng. File xuất từ app khác
+/// mang giờ xuất (02:32 sáng cho buổi 19:00, thấy ngày 2026-12-18), khi đó lấy
+/// giờ của lịch.
+DateTime importStart(
+  DateTime day,
+  DateTime made,
+  List<RecorderScheduleSlot> schedule,
+) {
+  const slack = 120;
+  int minutes(String hhmm) {
+    final p = hhmm.split(':');
+    return (int.tryParse(p.first) ?? 0) * 60 +
+        (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+  }
+
+  final at = made.hour * 60 + made.minute;
+  int? nearest;
+  var start = at;
+  for (final s in schedule.where((s) => s.dayOfWeek == day.weekday)) {
+    final from = minutes(s.start);
+    final to = minutes(s.end);
+    final off = at < from
+        ? from - at
+        : at > to
+        ? at - to
+        : 0;
+    if (nearest == null || off < nearest) {
+      nearest = off;
+      start = off > slack ? from : at;
+    }
+  }
+  return DateTime(day.year, day.month, day.day, start ~/ 60, start % 60);
 }

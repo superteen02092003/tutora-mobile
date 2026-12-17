@@ -68,7 +68,7 @@ class _TutorVoiceSampleScreenState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Để sau'),
+              child: const Text('Đóng'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),

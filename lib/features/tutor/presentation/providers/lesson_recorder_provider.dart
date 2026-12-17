@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart' show Amplitude;
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
 import 'package:tutora/features/tutor/data/services/lesson_recorder.dart';
@@ -403,6 +404,14 @@ class LessonRecordingNotifier extends StateNotifier<LessonRecordingState> {
     state = const LessonRecordingState();
   }
 
+  /// Tài khoản khác vừa đăng nhập: quên buổi ghi đã xong của người trước. Đang
+  /// ghi hoặc chưa gửi xong thì giữ nguyên, để không mất âm thanh.
+  void accountChanged() {
+    if (state.isRecording) return;
+    target = null;
+    state = const LessonRecordingState();
+  }
+
   Future<void> _teardown() async {
     _ticker?.cancel();
     _ticker = null;
@@ -432,6 +441,11 @@ class LessonRecordingNotifier extends StateNotifier<LessonRecordingState> {
 
 final lessonRecordingProvider =
     StateNotifierProvider<LessonRecordingNotifier, LessonRecordingState>(
-      (ref) =>
-          LessonRecordingNotifier(ref.read(appRecordingDatasourceProvider)),
+      (ref) {
+        final notifier = LessonRecordingNotifier(
+          ref.read(appRecordingDatasourceProvider),
+        );
+        ref.listen(accountEpochProvider, (_, _) => notifier.accountChanged());
+        return notifier;
+      },
     );

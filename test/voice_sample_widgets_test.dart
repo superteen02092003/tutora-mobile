@@ -345,7 +345,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Bắt đầu ghi'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Để sau'));
+    await tester.tap(find.text('Đóng'));
     await tester.pumpAndSettle();
     expect(mic.starts, 0);
     await tester.tap(find.text('Bắt đầu ghi'));

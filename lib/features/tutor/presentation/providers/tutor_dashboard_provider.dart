@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/features/tutor/data/datasources/tutor_dashboard_datasource.dart';
 import 'package:tutora/features/tutor/data/models/tutor_dashboard_models.dart';
 
@@ -46,9 +47,12 @@ class TutorDashboardNotifier extends StateNotifier<TutorDashboardState> {
 
 final tutorDashboardProvider =
     StateNotifierProvider<TutorDashboardNotifier, TutorDashboardState>(
-      (ref) => TutorDashboardNotifier(
-        ref.read(tutorDashboardDatasourceProvider),
-      ),
+      (ref) {
+        ref.watch(accountEpochProvider);
+        return TutorDashboardNotifier(
+          ref.read(tutorDashboardDatasourceProvider),
+        );
+      },
     );
 
 /// Buổi học của tuần hiện tại (thứ hai → chủ nhật) — nguồn cho lịch tuần ở Home.

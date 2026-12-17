@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutora/core/network/api_client.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
+import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 import 'package:tutora/features/tutor/data/services/recording_import.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 
@@ -454,6 +455,34 @@ void main() {
         'durationSec': 5400,
         'recordedAt': '2026-12-01T12:00:00.000Z',
       });
+    });
+  });
+
+  group('start of an imported lesson', () {
+    final friday = DateTime(2026, 11, 27);
+    const schedule = [
+      RecorderScheduleSlot(dayOfWeek: 2, start: '08:00', end: '10:00'),
+      RecorderScheduleSlot(dayOfWeek: 5, start: '19:00', end: '21:00'),
+    ];
+    DateTime start(int h, int m, [List<RecorderScheduleSlot> s = schedule]) =>
+        importStart(friday, DateTime(2026, 11, 28, h, m), s);
+
+    test('a file exported at 02:32 takes the time of the schedule', () {
+      expect(start(2, 32), DateTime(2026, 11, 27, 19));
+    });
+
+    test('a file made during or near the lesson keeps its own time', () {
+      expect(start(19, 4), DateTime(2026, 11, 27, 19, 4));
+      expect(start(17, 30), DateTime(2026, 11, 27, 17, 30));
+      expect(start(22, 10), DateTime(2026, 11, 27, 22, 10));
+    });
+
+    test('no lesson planned that weekday: the time of the file', () {
+      expect(start(2, 32, const []), DateTime(2026, 11, 27, 2, 32));
+      expect(
+        start(2, 32, [schedule.first]),
+        DateTime(2026, 11, 27, 2, 32),
+      );
     });
   });
 }

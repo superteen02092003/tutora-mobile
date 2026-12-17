@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/shared/datasources/notification_datasource.dart';
 import 'package:tutora/shared/models/notification_models.dart';
 
@@ -83,6 +84,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
 
 final notificationProvider =
     StateNotifierProvider<NotificationNotifier, NotificationState>((ref) {
+      ref.watch(accountEpochProvider);
       return NotificationNotifier(
         ref.read(notificationDatasourceProvider),
         ref,
