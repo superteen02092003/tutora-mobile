@@ -23,6 +23,7 @@ import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_tips_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_report_review_screen.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_voice_onboarding_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_voice_sample_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recordings_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_schedule/tutor_schedule_screen.dart';
@@ -72,6 +73,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // T1: lần đầu vào Trang chủ trên máy này → màn chào mừng trước.
       if (path == AppRoutes.tutorHome && !await storage.getWelcomeSeen()) {
         return AppRoutes.tutorWelcome;
+      }
+      // Rồi tới bước thu mẫu giọng, một lần cho mỗi tài khoản, bỏ qua được.
+      if (path == AppRoutes.tutorHome &&
+          await voiceOnboardingDue(
+            storage,
+            ref.read(voiceOnboardingPutOffProvider),
+            claims.userId,
+          )) {
+        return AppRoutes.tutorVoiceOnboarding;
       }
       return null;
     },
@@ -169,6 +179,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.tutorVoiceSample,
         builder: (context, _) => const TutorVoiceSampleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.tutorVoiceOnboarding,
+        builder: (context, _) => const TutorVoiceOnboardingScreen(),
       ),
       GoRoute(
         path: AppRoutes.tutorProfile,

@@ -12,6 +12,7 @@ import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 import 'package:tutora/features/tutor/presentation/widgets/consent_text_dialog.dart';
+import 'package:tutora/features/tutor/presentation/widgets/voice_sample_gate.dart';
 
 /// Thêm / sửa học sinh ngoài nền tảng. Trả về học sinh đã lưu (hoặc null khi
 /// gia sư huỷ / xoá học sinh).
@@ -23,9 +24,16 @@ class TutorStudentFormScreen extends ConsumerStatefulWidget {
   static Future<RecorderStudentDto?> open(
     BuildContext context, {
     RecorderStudentDto? student,
-  }) => Navigator.of(context, rootNavigator: true).push<RecorderStudentDto>(
-    MaterialPageRoute(builder: (_) => TutorStudentFormScreen(student: student)),
-  );
+  }) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // Học sinh mới cần mẫu giọng của gia sư trước (khi server bắt buộc).
+    if (student == null && !await ensureVoiceSample(context)) return null;
+    return navigator.push<RecorderStudentDto>(
+      MaterialPageRoute(
+        builder: (_) => TutorStudentFormScreen(student: student),
+      ),
+    );
+  }
 
   @override
   ConsumerState<TutorStudentFormScreen> createState() =>

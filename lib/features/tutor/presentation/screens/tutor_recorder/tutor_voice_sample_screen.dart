@@ -17,7 +17,15 @@ import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 /// Đoạn đọc nằm trong phần cuộn, còn đồng hồ và các nút ghim ở dưới, để vừa đọc
 /// vừa thấy.
 class TutorVoiceSampleScreen extends ConsumerStatefulWidget {
-  const TutorVoiceSampleScreen({super.key});
+  const TutorVoiceSampleScreen({this.onFinished, this.onLogout, super.key});
+
+  /// Có khi đây là một bước trên đường tới việc khác (lần đầu vào app, thêm học
+  /// sinh): thu xong thì đi tiếp. "Để sau" chỉ có khi server không bắt buộc.
+  final VoidCallback? onFinished;
+
+  /// Có khi bước này bắt buộc mà không có đường quay lại: gia sư đăng xuất được,
+  /// không bị kẹt ở đây.
+  final VoidCallback? onLogout;
 
   @override
   ConsumerState<TutorVoiceSampleScreen> createState() =>
@@ -79,9 +87,10 @@ class _TutorVoiceSampleScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Xoá mẫu giọng?'),
-        content: const Text(
+        content: Text(
           'TopTutor sẽ xoá đoạn ghi và không dùng nó nữa. Bạn vẫn ghi âm buổi '
-          'học như thường, và có thể thu mẫu mới bất cứ lúc nào.',
+          'học như thường, và có thể thu mẫu mới bất cứ lúc nào.'
+          '${ref.read(voiceSampleStatusProvider).valueOrNull?.required ?? false ? ' Muốn thêm học sinh mới thì cần thu lại.' : ''}',
         ),
         actions: [
           TextButton(
@@ -144,7 +153,9 @@ class _TutorVoiceSampleScreenState
       actions = const [];
     } else if (status.ready && !s.redo) {
       body = _readyBody(status);
-      actions = _readyActions(status, s);
+      actions = widget.onFinished == null
+          ? _readyActions(status, s)
+          : [CanvasCta(label: 'Tiếp tục', onPressed: widget.onFinished)];
     } else if (status.consentVersion != voiceConsentVersion) {
       body = [
         const _Why(),
@@ -158,7 +169,7 @@ class _TutorVoiceSampleScreenState
     } else {
       switch (s.step) {
         case VoiceStep.intro:
-          body = _introBody();
+          body = _introBody(status);
           actions = _introActions(s);
         case VoiceStep.recording:
           body = const [_Passage()];
@@ -186,10 +197,13 @@ class _TutorVoiceSampleScreenState
                 ),
                 child: Row(
                   children: [
-                    CanvasBackButton(
-                      onTap: () => Navigator.of(context).maybePop(),
-                    ),
-                    const SizedBox(width: 12),
+                    if (widget.onFinished == null ||
+                        Navigator.of(context).canPop()) ...[
+                      CanvasBackButton(
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
                       child: Text(
                         'Mẫu giọng của bạn',
@@ -226,6 +240,16 @@ class _TutorVoiceSampleScreenState
                       const SizedBox(height: 12),
                     ],
                     ...actions,
+                    if (widget.onFinished != null &&
+                        status != null &&
+                        !status.ready &&
+                        (widget.onLogout != null || !status.required) &&
+                        (s.step == VoiceStep.intro ||
+                            s.step == VoiceStep.review))
+                      CanvasGhostLink(
+                        label: widget.onLogout == null ? 'Để sau' : 'Đăng xuất',
+                        onTap: widget.onLogout ?? widget.onFinished!,
+                      ),
                   ],
                 ),
               ),
@@ -238,16 +262,23 @@ class _TutorVoiceSampleScreenState
 
   // ── Chưa có mẫu, hoặc thu lại ─────────────────────────────────────────────
 
-  List<Widget> _introBody() => const [
-    _Why(),
-    SizedBox(height: 14),
-    CanvasTipBox(
+  List<Widget> _introBody(VoiceSampleStatus status) => [
+    const _Why(),
+    if (status.blocksNewStudent) ...[
+      const SizedBox(height: 8),
+      Text(
+        'Cần có mẫu giọng thì mới thêm được học sinh.',
+        style: TutorType.body(),
+      ),
+    ],
+    const SizedBox(height: 14),
+    const CanvasTipBox(
       'Chọn chỗ yên tĩnh, chỉ có giọng của bạn. Đọc to và tự nhiên như khi '
       'đang dạy.',
       bold: 'Trước khi đọc:',
     ),
-    SizedBox(height: 14),
-    _Passage(),
+    const SizedBox(height: 14),
+    const _Passage(),
   ];
 
   List<Widget> _introActions(VoiceSampleState s) => [

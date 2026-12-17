@@ -6,6 +6,7 @@ const _keyRefreshToken = 'refresh_token';
 const _keyLiveSessionDeviceId = 'live_session_device_id';
 const _keyWelcomeSeen = 'tutor_welcome_seen';
 const _keyVoiceCardDismissedAt = 'voice_sample_card_dismissed_at';
+const _keyVoiceOnboardingDone = 'voice_onboarding_done_';
 
 final secureStorageProvider = Provider<SecureStorageService>(
   (_) => SecureStorageService(),
@@ -43,6 +44,14 @@ class SecureStorageService {
 
   Future<void> setWelcomeSeen() =>
       _storage.write(key: _keyWelcomeSeen, value: '1');
+
+  /// Tài khoản này đã được hỏi thu mẫu giọng ở lần đầu vào app trên máy này
+  /// chưa. Theo tài khoản, và không xoá khi đăng xuất.
+  Future<bool> getVoiceOnboardingDone(String userId) async =>
+      (await _storage.read(key: '$_keyVoiceOnboardingDone$userId')) == '1';
+
+  Future<void> setVoiceOnboardingDone(String userId) =>
+      _storage.write(key: '$_keyVoiceOnboardingDone$userId', value: '1');
 
   /// Lúc gia sư ẩn thẻ nhắc thu mẫu giọng trên máy này; null khi chưa ẩn.
   Future<DateTime?> getVoiceCardDismissedAt() async => DateTime.tryParse(

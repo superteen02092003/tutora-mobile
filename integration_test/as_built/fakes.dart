@@ -67,6 +67,18 @@ class FakeStorage extends SecureStorageService {
   @override
   Future<void> setWelcomeSeen() async => welcomeSeen = true;
 
+  /// Mặc định đã hỏi, để các màn khác mở thẳng.
+  bool voiceAsked = true;
+  final Set<String> voiceAskedFor = {};
+
+  @override
+  Future<bool> getVoiceOnboardingDone(String userId) async =>
+      voiceAsked || voiceAskedFor.contains(userId);
+
+  @override
+  Future<void> setVoiceOnboardingDone(String userId) async =>
+      voiceAskedFor.add(userId);
+
   DateTime? voiceCardDismissedAt;
 
   @override

@@ -14,6 +14,7 @@ class VoiceSampleStatus {
     required this.consentVersion,
     this.recordedAt,
     this.seconds,
+    this.required = false,
   });
 
   final bool ready;
@@ -22,6 +23,13 @@ class VoiceSampleStatus {
   final String consentVersion;
   final DateTime? recordedAt;
   final int? seconds;
+
+  /// Server không cho thêm học sinh mới khi chưa có mẫu giọng (Khánh,
+  /// 2026-12-17).
+  final bool required;
+
+  /// Phải thu mẫu giọng trước khi thêm học sinh.
+  bool get blocksNewStudent => required && !ready;
 
   /// null khi câu trả lời không phải trạng thái mẫu giọng: coi như server chưa
   /// có tính năng này.
@@ -36,6 +44,7 @@ class VoiceSampleStatus {
         content['recordedAt'] as String? ?? '',
       )?.toLocal(),
       seconds: (content['seconds'] as num?)?.round(),
+      required: content['required'] as bool? ?? false,
     );
   }
 }

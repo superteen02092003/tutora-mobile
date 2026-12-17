@@ -415,6 +415,9 @@ class VoiceSampleNotifier extends StateNotifier<VoiceSampleState> {
                       .valueOrNull
                       ?.consentVersion ??
                   '',
+              required:
+                  _ref.read(voiceSampleStatusProvider).valueOrNull?.required ??
+                  false,
             ),
           );
       state = const VoiceSampleState();

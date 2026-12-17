@@ -25,6 +25,7 @@ abstract final class AppRoutes {
   static const tutorRecordingTips = '/tutor/recorder/tips';
   // Mẫu giọng của gia sư — mở từ Cài đặt và thẻ nhắc ở chỗ ghi âm.
   static const tutorVoiceSample = '/tutor/recorder/voice-sample';
+  static const tutorVoiceOnboarding = '/tutor/voice-onboarding';
   static const tutorProfile = '/tutor/profile';
   // T1 Chào mừng — lần đầu sau đăng nhập, và "Xem lại" từ Cài đặt.
   static const tutorWelcome = '/tutor/welcome';
