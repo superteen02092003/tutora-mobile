@@ -142,6 +142,73 @@ class AppRecordingDatasource {
     );
   }
 
+  // POST /recording/app/student/{studentId}/import/upload-url — link PUT cho
+  // một mẩu của một file nhập. Không mở buổi nào: buổi chỉ có khi gọi
+  // [importComplete].
+  Future<String> importUploadUrl(
+    String studentId, {
+    required String importId,
+    required int file,
+    required int chunk,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/recording/app/student/$studentId/import/upload-url',
+      data: {'importId': importId, 'file': file, 'chunk': chunk},
+    );
+    final c = res.data?['content'] as Map<String, dynamic>? ?? const {};
+    return c['url'] as String? ?? '';
+  }
+
+  /// PUT các byte [start, end) của [file] lên kho, đọc dần từ đĩa. Content-Type
+  /// như [uploadPart]; link đã ký với `audio/mp4`.
+  Future<void> uploadChunk(
+    String url,
+    File file, {
+    required int start,
+    required int end,
+    void Function(int sent)? onSent,
+    CancelToken? cancelToken,
+  }) async {
+    await _uploadDio.put<void>(
+      url,
+      data: file.openRead(start, end),
+      cancelToken: cancelToken,
+      onSendProgress: onSent == null ? null : (sent, _) => onSent(sent),
+      options: Options(
+        // 16 MB trên mạng di động chậm có thể quá 5 phút.
+        sendTimeout: const Duration(minutes: 10),
+        headers: {
+          Headers.contentLengthHeader: end - start,
+          Headers.contentTypeHeader: 'audio/mp4',
+        },
+      ),
+    );
+  }
+
+  // POST /recording/app/student/{studentId}/import/complete — chốt buổi từ các
+  // mẩu đã tải; [chunks] là số mẩu của từng file. Gọi lại cùng importId là an
+  // toàn: server trả về đúng buổi đã tạo.
+  Future<AppRecordingStatusDto> importComplete(
+    String studentId, {
+    required String importId,
+    required List<int> chunks,
+    required int durationSec,
+    required DateTime recordedAt,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/recording/app/student/$studentId/import/complete',
+      data: {
+        'importId': importId,
+        'files': chunks,
+        'durationSec': durationSec,
+        'recordedAt': recordedAt.toUtc().toIso8601String(),
+      },
+    );
+    return AppRecordingStatusDto.fromJson(
+      res.data?['content'] as Map<String, dynamic>? ?? const {},
+    );
+  }
+
   // GET /recording/app/{recordingId}
   Future<AppRecordingStatusDto> status(String recordingId) async {
     final res = await _dio.get<Map<String, dynamic>>(

@@ -26,6 +26,11 @@ String get appBaseUrl {
 
 String get _baseUrl => appBaseUrl;
 
+/// Được in request và response của [path] ở bản debug không.
+@visibleForTesting
+bool isLoggable(String path) =>
+    !path.startsWith('/auth/') && !path.contains('upload-url');
+
 final apiClientProvider = Provider<Dio>((ref) {
   final dio = Dio(
     BaseOptions(
@@ -39,11 +44,11 @@ final apiClientProvider = Provider<Dio>((ref) {
   dio.interceptors.addAll([
     AuthInterceptor(ref),
     // Chỉ log ở bản debug, và bỏ qua toàn bộ /auth/* — body ở đó chứa mật khẩu,
-    // OTP và token, không được in ra console/logcat.
+    // OTP và token, không được in ra console/logcat. Link tải lên đã ký cũng vậy.
     if (kDebugMode)
       PrettyDioLogger(
         requestBody: true,
-        filter: (options, _) => !options.path.startsWith('/auth/'),
+        filter: (options, _) => isLoggable(options.path),
       ),
   ]);
 
