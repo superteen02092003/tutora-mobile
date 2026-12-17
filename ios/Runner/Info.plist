@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Tutora cần truy cập micro để ghi âm buổi dạy khi bạn chủ động bấm ghi. Bản ghi chỉ dùng để tạo báo cáo buổi học gửi phụ huynh, sau khi bạn xem và duyệt.</string>
+	<string>Tutora cần truy cập micro để ghi âm buổi dạy khi bạn chủ động bấm ghi. Bản ghi dùng để tạo báo cáo buổi học gửi phụ huynh, sau khi bạn xem và duyệt. Micro cũng dùng để ghi mẫu giọng của bạn, nếu bạn đồng ý, để nhận ra giọng bạn trong bản ghi.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Tutora cần truy cập thư viện ảnh để bạn chọn ảnh đại diện cho hồ sơ gia sư.</string>
 	<key>CFBundleDevelopmentRegion</key>

@@ -105,7 +105,8 @@ class LessonRecorder {
   LessonRecorder({Duration? segmentLength})
     : _segmentLength = segmentLength ?? const Duration(minutes: 5);
 
-  static const _config = RecordConfig(
+  /// Dùng chung với mẫu giọng của gia sư (voice_clip_recorder.dart).
+  static const config = RecordConfig(
     // AAC-LC 32 kbps mono 16 kHz: đủ rõ cho lời nói, và buổi 90 phút chỉ ~22 MB
     // nên upload qua 4G không thành vấn đề. Model cũng hạ về 16 kHz nên lấy mẫu
     // cao hơn chỉ tốn dung lượng chứ không thêm thông tin.
@@ -294,7 +295,7 @@ class LessonRecorder {
     // Số thứ tự đệm 0 để sort theo tên file ra đúng thứ tự thời gian.
     final name = 'part-${_nextIndex.toString().padLeft(4, '0')}.m4a';
     final path = '${dir.path}/$name';
-    await _recorder.start(_config, path: path);
+    await _recorder.start(config, path: path);
     _currentPath = path;
     _nextIndex++;
   }

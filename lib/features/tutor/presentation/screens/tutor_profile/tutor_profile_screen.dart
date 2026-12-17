@@ -12,6 +12,7 @@ import 'package:tutora/features/auth/presentation/controllers/auth_controller.da
 import 'package:tutora/features/tutor/data/models/recorder_insights_models.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_insights_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/tutor_profile_provider.dart';
+import 'package:tutora/features/tutor/presentation/providers/voice_sample_provider.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_profile/tutor_change_password_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_profile/tutor_delete_account_sheet.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_profile/tutor_edit_personal_info_screen.dart';
@@ -204,6 +205,7 @@ class _TutorProfileScreenState extends ConsumerState<TutorProfileScreen> {
     }
 
     final user = state.user!;
+    final voiceSample = ref.watch(voiceSampleStatusProvider).valueOrNull;
 
     return Scaffold(
       backgroundColor: TutorColors.bg,
@@ -244,6 +246,15 @@ class _TutorProfileScreenState extends ConsumerState<TutorProfileScreen> {
                     onTap: () =>
                         unawaited(context.push(AppRoutes.tutorRecordingTips)),
                   ),
+                  // Ẩn khi server chưa có tính năng này hoặc chưa hỏi được.
+                  if (voiceSample != null)
+                    _Row(
+                      label: 'Mẫu giọng của bạn',
+                      leading: Icons.record_voice_over_outlined,
+                      value: voiceSample.ready ? 'Đã có' : 'Chưa có',
+                      onTap: () =>
+                          unawaited(context.push(AppRoutes.tutorVoiceSample)),
+                    ),
                 ],
               ),
               _Group(

@@ -23,6 +23,8 @@ abstract final class AppRoutes {
   // Danh sách bản ghi âm (T6) — không còn là tab, mở từ Lộ trình.
   static const tutorRecordings = '/tutor/recordings';
   static const tutorRecordingTips = '/tutor/recorder/tips';
+  // Mẫu giọng của gia sư — mở từ Cài đặt và thẻ nhắc ở chỗ ghi âm.
+  static const tutorVoiceSample = '/tutor/recorder/voice-sample';
   static const tutorProfile = '/tutor/profile';
   // T1 Chào mừng — lần đầu sau đăng nhập, và "Xem lại" từ Cài đặt.
   static const tutorWelcome = '/tutor/welcome';

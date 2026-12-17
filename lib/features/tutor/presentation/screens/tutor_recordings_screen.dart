@@ -14,6 +14,7 @@ import 'package:tutora/features/tutor/presentation/providers/recorder_provider.d
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_student_detail_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
+import 'package:tutora/features/tutor/presentation/widgets/voice_sample_card.dart';
 
 /// Bản ghi âm (design V5.6, board V56-Score): màn con mở từ Lộ trình, nút tròn
 /// quay lại, không có thanh tab riêng. "Buổi ghi âm tốt" của tuần này
@@ -165,6 +166,16 @@ class TutorRecordingsScreen extends ConsumerWidget {
                     icon: const Icon(Icons.mic_none_rounded, size: 18),
                     onPressed: () => _record(context, ref),
                   ),
+                ),
+                VoiceSampleCard(
+                  padding: const EdgeInsets.fromLTRB(
+                    TutorSurface.gutter,
+                    14,
+                    TutorSurface.gutter,
+                    0,
+                  ),
+                  onOpen: () =>
+                      unawaited(context.push(AppRoutes.tutorVoiceSample)),
                 ),
                 // Thẻ "Buổi ghi âm tốt" (API tuần); API lỗi → số buổi đã ghi
                 // 7 ngày qua như trước.

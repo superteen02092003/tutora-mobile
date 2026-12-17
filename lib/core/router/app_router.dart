@@ -23,6 +23,7 @@ import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_tips_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_report_review_screen.dart';
+import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_voice_sample_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recordings_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_schedule/tutor_schedule_screen.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_students_screen.dart';
@@ -164,6 +165,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.tutorRecordingTips,
         builder: (context, _) => const TutorRecordingTipsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.tutorVoiceSample,
+        builder: (context, _) => const TutorVoiceSampleScreen(),
       ),
       GoRoute(
         path: AppRoutes.tutorProfile,

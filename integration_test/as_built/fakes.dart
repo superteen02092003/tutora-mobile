@@ -66,6 +66,15 @@ class FakeStorage extends SecureStorageService {
 
   @override
   Future<void> setWelcomeSeen() async => welcomeSeen = true;
+
+  DateTime? voiceCardDismissedAt;
+
+  @override
+  Future<DateTime?> getVoiceCardDismissedAt() async => voiceCardDismissedAt;
+
+  @override
+  Future<void> setVoiceCardDismissedAt(DateTime at) async =>
+      voiceCardDismissedAt = at;
 }
 
 /// Stand-in for the recorder: no microphone, no foreground service, no upload.

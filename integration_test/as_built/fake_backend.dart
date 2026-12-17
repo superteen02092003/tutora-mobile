@@ -50,6 +50,46 @@ class FakeBackend implements HttpClientAdapter {
   /// Requests seen, as "GET /path" (the test prints them: proof of no network).
   final List<String> log = [];
 
+  /// Tutor's voice sample as GET returns it; null = a server without it (404).
+  Map<String, dynamic>? voiceSample;
+
+  /// Body of the last voice-sample POST.
+  Object? voiceSampleBody;
+
+  ResponseBody _voiceSample(RequestOptions options) {
+    final none = {
+      'status': 'none',
+      'recordedAt': null,
+      'seconds': null,
+      'consentVersion': 'voice-v1',
+    };
+    if (voiceSample == null) return _json({'message': 'Not found'}, 404);
+    switch ('${options.method} ${options.path.split('/').last}') {
+      case 'POST upload-url':
+        voiceSampleBody = options.data;
+        return _json(
+          _ok({
+            'uploadId': '0123456789abcdef0123456789abcdef',
+            'url': 'https://storage.invalid/voice?sig=x',
+            'expiresAt': _utc(now.add(const Duration(minutes: 10))),
+          }),
+        );
+      case 'POST complete':
+        final body = options.data as Map<String, dynamic>;
+        voiceSampleBody = body;
+        voiceSample = {
+          ...none,
+          'status': 'ready',
+          'recordedAt': _utc(now),
+          'seconds': body['durationSec'],
+        };
+      case 'DELETE voice-sample':
+        voiceSample = none;
+        return _json(_ok(<String, dynamic>{}));
+    }
+    return _json(_ok(voiceSample));
+  }
+
   /// Recording ids that answer 500 (to show the report error state).
   final Set<String> failingRecordings = {'rec-error'};
 
@@ -933,6 +973,8 @@ class FakeBackend implements HttpClientAdapter {
       return _json({'message': 'Lỗi giả lập'}, 500);
     }
     final empty = scenario == Scenario.empty;
+
+    if (path.startsWith('/recorder/voice-sample')) return _voiceSample(options);
 
     if (options.method == 'GET') {
       if (path == '/users/profile') {

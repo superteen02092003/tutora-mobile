@@ -18,6 +18,7 @@ import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_
 import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_student_form_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 import 'package:tutora/features/tutor/presentation/widgets/tutor_ui.dart';
+import 'package:tutora/features/tutor/presentation/widgets/voice_sample_card.dart';
 
 /// Sheet chọn buổi trước khi ghi (prototype: "2 · Auto-detect · 1 buổi" và
 /// "3 · Chọn buổi · 2+ buổi").
@@ -122,6 +123,13 @@ class _TutorRecorderEntryScreenState
     }
   }
 
+  void _openVoiceSample() {
+    final router = GoRouter.of(context);
+    // Đóng sheet trước, như _start.
+    context.pop();
+    unawaited(router.push(AppRoutes.tutorVoiceSample));
+  }
+
   /// Form tự tải lại danh bạ sau khi lưu (reloadRecorderStudentData).
   Future<void> _addStudent() async {
     await TutorStudentFormScreen.open(context);
@@ -223,6 +231,16 @@ class _TutorRecorderEntryScreenState
                       ),
                     ),
                     Flexible(child: body),
+                    // Dưới danh sách buổi, không chen vào việc chọn buổi.
+                    VoiceSampleCard(
+                      padding: const EdgeInsets.fromLTRB(
+                        TutorSurface.gutter,
+                        0,
+                        TutorSurface.gutter,
+                        16,
+                      ),
+                      onOpen: _openVoiceSample,
+                    ),
                   ],
                 ),
               ),

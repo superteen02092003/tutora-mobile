@@ -5,6 +5,7 @@ const _keyAccessToken = 'access_token';
 const _keyRefreshToken = 'refresh_token';
 const _keyLiveSessionDeviceId = 'live_session_device_id';
 const _keyWelcomeSeen = 'tutor_welcome_seen';
+const _keyVoiceCardDismissedAt = 'voice_sample_card_dismissed_at';
 
 final secureStorageProvider = Provider<SecureStorageService>(
   (_) => SecureStorageService(),
@@ -42,6 +43,16 @@ class SecureStorageService {
 
   Future<void> setWelcomeSeen() =>
       _storage.write(key: _keyWelcomeSeen, value: '1');
+
+  /// Lúc gia sư ẩn thẻ nhắc thu mẫu giọng trên máy này; null khi chưa ẩn.
+  Future<DateTime?> getVoiceCardDismissedAt() async => DateTime.tryParse(
+    await _storage.read(key: _keyVoiceCardDismissedAt) ?? '',
+  );
+
+  Future<void> setVoiceCardDismissedAt(DateTime at) => _storage.write(
+    key: _keyVoiceCardDismissedAt,
+    value: at.toUtc().toIso8601String(),
+  );
 
   Future<void> clearTokens() async {
     await Future.wait([

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:tutora/app.dart';
+import 'package:tutora/features/tutor/data/services/voice_clip_recorder.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 
 void main() async {
@@ -36,6 +37,8 @@ void main() async {
 
   // Bản ghi còn sót trong máy từ lần nhập file bị tắt giữa chừng.
   unawaited(clearPickedFiles());
+  // Mẫu giọng ghi dở từ lần app bị tắt giữa chừng.
+  unawaited(clearVoiceClips());
 
   runApp(const ProviderScope(child: App()));
 }
