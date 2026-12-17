@@ -43,6 +43,13 @@ android {
         // App ghi âm cho gia sư, thương hiệu TopTutor (2026-09-29); khác app chính (học sinh / phụ
         // huynh) dùng vn.tutora.mb. Không đổi được nữa sau lần upload đầu lên Google Play.
         applicationId = "ai.toptutor.record"
+        manifestPlaceholders["appLabel"] = "TopTutor"
+        // Bản thử với server staging, cài cạnh app thật:
+        // flutter build apk --android-project-arg=staging=true --dart-define=BASE_URL=...
+        if (project.hasProperty("staging")) {
+            applicationIdSuffix = ".staging"
+            manifestPlaceholders["appLabel"] = "TopTutor Thử"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
