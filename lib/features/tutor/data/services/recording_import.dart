@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
+import 'package:tutora/features/tutor/data/models/recorder_insights_models.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 
 /// Phần không có giao diện của "Nhập file ghi âm": thứ tự file, giới hạn, cách
@@ -472,6 +473,100 @@ class _Failure implements Exception {
 
   final String message;
   final bool retry;
+}
+
+/// Lý do vắng cho biết buổi không diễn ra: không gợi ý nhập file vào buổi đó.
+const Set<String> _noLessonHeld = {
+  RecorderAbsenceReason.cancelled,
+  RecorderAbsenceReason.pupilAbsent,
+};
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Buổi gợi ý cho một file nhập (quyết định 2026-12-18): tối đa [max] buổi theo
+/// lịch của học sinh chưa có ghi âm, gần [now] nhất; buổi đã qua trước (mới
+/// nhất trước), rồi buổi sắp tới (sớm nhất trước).
+///
+/// Server chọn buổi theo ngày của giờ ghi gửi lên: buổi theo lịch chưa có ghi
+/// âm của ngày đó, gần giờ ấy nhất. Server không nhận giờ ghi quá 1 giờ sau
+/// lúc chốt, và chưa có cách nêu thẳng buổi nào. Vì vậy buổi sắp tới chỉ được
+/// gợi ý khi rơi vào hôm nay và gửi giờ ghi là [now] thì server chọn đúng nó
+/// (xem [importRecordedAt]); buổi sắp tới ở ngày khác chưa nhập vào được.
+List<RecorderLessonDto> importLessonSuggestions(
+  List<RecorderLessonDto> lessons,
+  DateTime now, {
+  int max = 2,
+}) {
+  final earliest = now.subtract(const Duration(days: importMaxAgeDays));
+  // Các buổi server có thể gắn file vào: theo lịch, chưa có ghi âm.
+  final open = [
+    for (final l in lessons)
+      if (l.status == 'scheduled' && l.scheduledStart != null) l,
+  ];
+  final held = open.where(
+    (l) => !(l.isAbsent && _noLessonHeld.contains(l.absenceReason)),
+  );
+  final past =
+      held
+          .where(
+            (l) =>
+                !l.scheduledStart!.isAfter(now) &&
+                !l.scheduledStart!.isBefore(earliest),
+          )
+          .toList()
+        ..sort((a, b) => b.scheduledStart!.compareTo(a.scheduledStart!));
+
+  /// Server chọn đúng [l] khi nhận giờ ghi [now]: không buổi nào cùng ngày gần
+  /// [now] bằng hoặc hơn.
+  bool serverPicks(RecorderLessonDto l) {
+    final off = l.scheduledStart!.difference(now).abs();
+    return open.every(
+      (o) =>
+          identical(o, l) ||
+          !_sameDay(o.scheduledStart!, now) ||
+          o.scheduledStart!.difference(now).abs() > off,
+    );
+  }
+
+  final ahead =
+      held
+          .where(
+            (l) =>
+                l.scheduledStart!.isAfter(now) &&
+                _sameDay(l.scheduledStart!, now) &&
+                serverPicks(l),
+          )
+          .toList()
+        ..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
+  return [...past, ...ahead].take(max).toList();
+}
+
+/// Giờ ghi gửi server cho buổi gợi ý [l]: giờ bắt đầu theo lịch; buổi chưa tới
+/// thì [now] (file đã có, nên đã ghi trước lúc này).
+DateTime importRecordedAt(RecorderLessonDto l, DateTime now) {
+  final start = l.scheduledStart ?? now;
+  return start.isAfter(now) ? now : start;
+}
+
+const _weekdays = [
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+  'Chủ nhật',
+];
+
+/// "Thứ Ba 8/12 · 19:00 · đã qua, chưa ghi âm" / "… · sắp tới".
+String importLessonLabel(RecorderLessonDto l, DateTime now) {
+  final d = l.scheduledStart ?? now;
+  final hm =
+      '${d.hour.toString().padLeft(2, '0')}:'
+      '${d.minute.toString().padLeft(2, '0')}';
+  final when = d.isAfter(now) ? 'sắp tới' : 'đã qua, chưa ghi âm';
+  return '${_weekdays[d.weekday - 1]} ${d.day}/${d.month} · $hm · $when';
 }
 
 /// Giờ bắt đầu của buổi nhập trong [day]: giờ [made] viết trong file, trừ khi

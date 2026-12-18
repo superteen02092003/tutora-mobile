@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
+import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
 import 'package:tutora/features/tutor/data/models/consent_text.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
@@ -58,6 +59,24 @@ class _Picker extends FilePickerPlatform {
       for (final p in paths)
         PlatformFile(name: p.split('/').last, size: 1, path: p),
     ]);
+  }
+}
+
+/// Các buổi của học sinh, cho gợi ý buổi của file nhập.
+class _Lessons extends RecorderDatasource {
+  _Lessons(this.list) : super(Dio());
+
+  final List<RecorderLessonDto> list;
+  final asked = <String?>[];
+
+  @override
+  Future<List<RecorderLessonDto>> lessons({
+    DateTime? from,
+    DateTime? to,
+    String? studentId,
+  }) async {
+    asked.add(studentId);
+    return list;
   }
 }
 
@@ -283,6 +302,7 @@ void main() {
       WidgetTester tester,
       List<String> paths, [
       FakeImportApi? fake,
+      List<RecorderLessonDto> lessons = const [],
     ]) async {
       phone(tester);
       // Máy ghi âm: chưa ghi gì; màn nhập chỉ hỏi "đang ghi không".
@@ -325,7 +345,10 @@ void main() {
       );
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [appRecordingDatasourceProvider.overrideWithValue(api)],
+          overrides: [
+            appRecordingDatasourceProvider.overrideWithValue(api),
+            recorderDatasourceProvider.overrideWithValue(_Lessons(lessons)),
+          ],
           child: MaterialApp.router(routerConfig: router),
         ),
       );
@@ -418,6 +441,51 @@ void main() {
       expect(picker.initialDate, DateUtils.dateOnly(now));
       await tester.tap(find.text('Cancel'));
       await settle(tester);
+    });
+
+    RecorderLessonDto planned(String id, DateTime start) => RecorderLessonDto(
+      lessonId: id,
+      studentName: 'HS-1',
+      status: 'scheduled',
+      aiStatus: 'none',
+      scheduledStart: start,
+    );
+
+    testWidgets('a suggested lesson: its start is sent, no date to enter', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final past = DateTime(now.year, now.month, now.day - 2, 19);
+      final (_, api, opened) = await start(
+        tester,
+        [make('a.m4a', m4a(90))],
+        null,
+        [planned('l-past', past)],
+      );
+      expect(find.text('File này của buổi nào?'), findsOneWidget);
+      expect(find.textContaining('đã qua, chưa ghi âm'), findsOneWidget);
+      expect(find.text('Chọn ngày khác'), findsOneWidget);
+      await tester.tap(find.textContaining('đã qua, chưa ghi âm'));
+      await settle(tester);
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(api.recordedAt, past);
+      expect((opened.last! as ReportReviewArgs).recordingId, 'rec-1');
+    });
+
+    testWidgets('"Chọn ngày khác" opens the date entry', (tester) async {
+      final now = DateTime.now();
+      final (_, api, _) = await start(
+        tester,
+        [make('a.m4a', m4a(90))],
+        null,
+        [planned('l-past', DateTime(now.year, now.month, now.day - 2, 19))],
+      );
+      await tester.tap(find.text('Chọn ngày khác'));
+      await settle(tester);
+      expect(find.text('Buổi học ngày nào?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(api.log, isEmpty);
     });
 
     testWidgets('an unreadable file is named; nothing is sent', (tester) async {

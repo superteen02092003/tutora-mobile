@@ -485,4 +485,99 @@ void main() {
       );
     });
   });
+  group('which lesson an imported file is for (2026-12-18)', () {
+    // Thứ Năm 17/12, 10:00. The pupil has lessons Tuesday and Friday 19:00.
+    final now = DateTime(2026, 12, 17, 10);
+    RecorderLessonDto lesson(
+      String id,
+      DateTime start, {
+      String status = 'scheduled',
+      String? attendance,
+      String? absenceReason,
+    }) => RecorderLessonDto(
+      lessonId: id,
+      studentName: 'HS-1',
+      status: status,
+      aiStatus: 'none',
+      scheduledStart: start,
+      attendance: attendance,
+      absenceReason: absenceReason,
+    );
+    List<String> ids(List<RecorderLessonDto> l) => [
+      for (final x in l) x.lessonId,
+    ];
+
+    test('the nearest past lesson without a recording comes first', () {
+      final list = [
+        lesson('fri-18', DateTime(2026, 12, 18, 19)),
+        lesson('tue-15', DateTime(2026, 12, 15, 19), status: 'sent'),
+        lesson('fri-11', DateTime(2026, 12, 11, 19), status: 'processing'),
+        lesson('tue-8', DateTime(2026, 12, 8, 19)),
+        lesson('fri-4', DateTime(2026, 12, 4, 19)),
+      ];
+      // Two past lessons wait: both are shown before any upcoming one.
+      expect(ids(importLessonSuggestions(list, now)), ['tue-8', 'fri-4']);
+      expect(ids(importLessonSuggestions(list, now, max: 1)), ['tue-8']);
+    });
+
+    test('one past lesson, then the upcoming one the server can take', () {
+      final today = DateTime(2026, 12, 17, 19);
+      final list = [
+        lesson('fri-18', DateTime(2026, 12, 18, 19)),
+        lesson('thu-17', today),
+        lesson('tue-15', DateTime(2026, 12, 15, 19), status: 'sent'),
+        lesson('tue-8', DateTime(2026, 12, 8, 19)),
+      ];
+      expect(ids(importLessonSuggestions(list, now)), ['tue-8', 'thu-17']);
+      expect(
+        importLessonLabel(list[3], now),
+        'Thứ Ba 8/12 · 19:00 · đã qua, chưa ghi âm',
+      );
+      expect(
+        importLessonLabel(list[1], now),
+        'Thứ Năm 17/12 · 19:00 · sắp tới',
+      );
+      // The upcoming one is sent with the time of the import: the server
+      // refuses a time more than an hour ahead.
+      expect(importRecordedAt(list[1], now), now);
+      expect(importRecordedAt(list[3], now), DateTime(2026, 12, 8, 19));
+    });
+
+    test('an upcoming lesson on another day is not offered', () {
+      // The server picks the lesson by the day of the time sent, and takes no
+      // time more than an hour ahead, so Friday cannot get the file today.
+      final list = [lesson('fri-18', DateTime(2026, 12, 18, 19))];
+      expect(importLessonSuggestions(list, now), isEmpty);
+    });
+
+    test('later today is not offered when the server would pick another', () {
+      // 08:00 today has no recording and is nearer to 10:00 than 19:00 is.
+      final list = [
+        lesson('thu-8h', DateTime(2026, 12, 17, 8)),
+        lesson('thu-19h', DateTime(2026, 12, 17, 19)),
+      ];
+      expect(ids(importLessonSuggestions(list, now)), ['thu-8h']);
+    });
+
+    test('cancelled or absent lessons and old ones are not offered', () {
+      final list = [
+        lesson(
+          'tue-15',
+          DateTime(2026, 12, 15, 19),
+          attendance: 'absent',
+          absenceReason: 'pupil_absent',
+        ),
+        lesson(
+          'fri-11',
+          DateTime(2026, 12, 11, 19),
+          attendance: 'absent',
+          absenceReason: 'forgot',
+        ),
+        lesson('moved', DateTime(2026, 12, 9, 19), status: 'discarded'),
+        lesson('old', DateTime(2026, 9, 1, 19)),
+      ];
+      // "Forgot to record" is exactly the lesson a file is imported for.
+      expect(ids(importLessonSuggestions(list, now)), ['fri-11']);
+    });
+  });
 }

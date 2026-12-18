@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:tutora/core/constants/tutor_colors.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
+import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 import 'package:tutora/features/tutor/data/services/recording_import.dart';
 import 'package:tutora/features/tutor/presentation/widgets/canvas_ui.dart';
 
@@ -158,6 +159,87 @@ class _ImportOrderSheetState extends State<ImportOrderSheet> {
       ),
     );
   }
+}
+
+/// Gia sư chọn ở sheet buổi học: một buổi gợi ý, hoặc tự nhập ngày khi
+/// `lesson` là null.
+typedef ImportLessonPick = ({RecorderLessonDto? lesson});
+
+/// Hỏi file nhập là của buổi nào (quyết định 2026-12-18): các buổi gợi ý
+/// ([importLessonSuggestions]) hoặc "Chọn ngày khác". Null khi gia sư đóng sheet.
+Future<ImportLessonPick?> showImportLessonSheet(
+  BuildContext context,
+  List<RecorderLessonDto> suggestions,
+  DateTime now,
+) => showModalBottomSheet<ImportLessonPick>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  backgroundColor: TutorColors.surface,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(
+      top: Radius.circular(TutorSurface.radius),
+    ),
+  ),
+  builder: (_) => ImportLessonSheet(suggestions: suggestions, now: now),
+);
+
+class ImportLessonSheet extends StatelessWidget {
+  const ImportLessonSheet({
+    required this.suggestions,
+    required this.now,
+    super.key,
+  });
+
+  final List<RecorderLessonDto> suggestions;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      TutorSurface.gutter,
+      0,
+      TutorSurface.gutter,
+      20 + MediaQuery.viewPaddingOf(context).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // "Which lesson is this file from?"
+        Text('File này của buổi nào?', style: TutorType.sectionTitle()),
+        const SizedBox(height: 6),
+        Text(
+          // "Lessons on the schedule that have no recording yet."
+          'Các buổi trong lịch chưa có ghi âm:',
+          style: TutorType.rowSub(),
+        ),
+        const SizedBox(height: 8),
+        for (final l in suggestions)
+          CanvasRow(
+            onTap: () => Navigator.of(context).pop((lesson: l)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    importLessonLabel(l, now),
+                    style: TutorType.rowTitle(),
+                  ),
+                ),
+                const CanvasChevron(),
+              ],
+            ),
+          ),
+        const SizedBox(height: 14),
+        CanvasCta(
+          label: 'Chọn ngày khác', // "Choose another day"
+          secondary: true,
+          onPressed: () => Navigator.of(context).pop((lesson: null)),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Hộp thoại theo dõi [upload]. Trả về buổi đã nhập, null khi gia sư huỷ.

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
+import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
 import 'package:tutora/features/tutor/data/services/recording_import.dart';
 import 'package:tutora/features/tutor/presentation/providers/lesson_recorder_provider.dart';
@@ -148,22 +149,40 @@ Future<void> _pickAndUpload(
     }
   }
 
-  // Ngày dạy thật của buổi: file nhập thường là buổi đã qua, nên hỏi gia sư, gợi ý lúc ghi viết trong
-  // file. Giờ của file trên Android là lúc bộ chọn chép file, nên chỉ dùng khi không có.
-  // Không hỏi thì buổi mang ngày nhập, và app với Topi gọi cùng một buổi bằng hai ngày (2026-12-12).
+  // Buổi thật của file: file nhập thường là buổi đã qua, nên hỏi gia sư. Không hỏi thì buổi
+  // mang ngày nhập, và app với Topi gọi cùng một buổi bằng hai ngày (2026-12-12). Ngày của file
+  // không đủ: file lưu 01:21 ngày 9/12 là buổi 19:00 ngày 8/12. Nên gợi ý trước các buổi trong
+  // lịch chưa có ghi âm (quyết định 2026-12-18), và "Chọn ngày khác" để gia sư tự nhập ngày.
   final now = DateTime.now();
-  final earliest = now.subtract(const Duration(days: importMaxAgeDays));
-  var made = files.first.created ?? File(files.first.path).lastModifiedSync();
-  if (made.isAfter(now) || made.isBefore(earliest)) made = now;
-  final day = await showDatePicker(
-    context: context,
-    helpText: 'Buổi học ngày nào?',
-    initialDate: made,
-    firstDate: earliest,
-    lastDate: now,
+  final suggestions = importLessonSuggestions(
+    await _lessonsOf(ref, consented.studentId, now),
+    now,
   );
-  if (day == null || !context.mounted) return;
-  final recordedAt = importStart(day, made, consented.schedule);
+  if (!context.mounted) return;
+  final pick = suggestions.isEmpty
+      ? (lesson: null)
+      : await showImportLessonSheet(context, suggestions, now);
+  if (pick == null || !context.mounted) return;
+  final DateTime recordedAt;
+  final lesson = pick.lesson;
+  if (lesson != null) {
+    recordedAt = importRecordedAt(lesson, now);
+  } else {
+    // Gợi ý lúc ghi viết trong file. Giờ của file trên Android là lúc bộ chọn chép file, nên chỉ
+    // dùng khi không có.
+    final earliest = now.subtract(const Duration(days: importMaxAgeDays));
+    var made = files.first.created ?? File(files.first.path).lastModifiedSync();
+    if (made.isAfter(now) || made.isBefore(earliest)) made = now;
+    final day = await showDatePicker(
+      context: context,
+      helpText: 'Buổi học ngày nào?',
+      initialDate: made,
+      firstDate: earliest,
+      lastDate: now,
+    );
+    if (day == null || !context.mounted) return;
+    recordedAt = importStart(day, made, consented.schedule);
+  }
 
   final router = GoRouter.of(context);
   // Việc tải nằm ngoài hộp thoại: vẽ lại hộp thoại không làm mất chỗ đang tải.
@@ -200,6 +219,27 @@ Future<void> _pickAndUpload(
       ),
     ),
   );
+}
+
+/// Các buổi của học sinh trong khoảng server còn nhận file; rỗng khi không tải
+/// được (khi đó gia sư tự nhập ngày).
+Future<List<RecorderLessonDto>> _lessonsOf(
+  WidgetRef ref,
+  String studentId,
+  DateTime now,
+) async {
+  try {
+    return await ref
+        .read(recorderDatasourceProvider)
+        .lessons(
+          studentId: studentId,
+          from: now.subtract(const Duration(days: importMaxAgeDays + 1)),
+          to: now.add(const Duration(days: 1)),
+        );
+  } on Object catch (e) {
+    debugPrint('[import] lessons not loaded: ${e.runtimeType}');
+    return const [];
+  }
 }
 
 /// Đọc cỡ và độ dài của một file đã chọn; null khi không phải m4a/mp4 đọc được.
