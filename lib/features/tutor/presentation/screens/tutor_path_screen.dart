@@ -55,7 +55,7 @@ class TutorPathScreen extends ConsumerWidget {
           l.status != 'discarded';
     }).toList();
     final recorded = lastWeek.where((l) => _recorded.contains(l.status)).length;
-    final consented = students.where((s) => s.hasConsent).length;
+    final consented = students.where((s) => s.parentConfirmed).length;
     final stage1Done =
         students.isNotEmpty && consented == students.length && recorded > 0;
 

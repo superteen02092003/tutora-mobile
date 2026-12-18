@@ -80,7 +80,7 @@ Future<void> showTopiLevelsSheet(BuildContext context) =>
               Text('4 mức kỹ năng', style: TutorType.sectionTitle()),
               const SizedBox(height: 4),
               Text(
-                'AI đề xuất mức từ bản ghi; dòng bạn bác sẽ không tính. Các '
+                'AI đề xuất mức từ bản ghi; dòng bạn bấm "Không đúng" sẽ không tính. Các '
                 'mức đang thử nghiệm.',
                 style: TutorType.rowSub(),
               ),

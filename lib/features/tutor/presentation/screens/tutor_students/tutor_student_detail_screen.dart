@@ -644,7 +644,7 @@ class _BottomBar extends StatelessWidget {
     final ok = student.parentConfirmed;
     final note = ok
         ? consent
-        : '$consent · cần phụ huynh đồng ý trước khi ghi âm';
+        : '$consent · chưa ghi âm được';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         TutorSurface.gutter,

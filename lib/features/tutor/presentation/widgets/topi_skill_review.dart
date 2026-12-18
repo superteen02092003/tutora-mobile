@@ -183,8 +183,8 @@ class _TopiSkillReviewSectionState
             ),
             const SizedBox(height: 4),
             Text(
-              'Dòng bạn để nguyên vẫn được tính. Dòng sai thì bác, dòng bạn '
-              'bác sẽ không tính.',
+              'Dòng bạn để nguyên vẫn được tính; dòng bạn bấm "Không đúng" '
+              'sẽ không tính.',
               style: TutorType.caption(),
             ),
             for (final it in items) _row(it),
