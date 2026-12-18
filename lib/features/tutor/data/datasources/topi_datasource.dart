@@ -40,16 +40,17 @@ class TopiDatasource {
     }
   }
 
-  // GET /recording/app/topi/students/{studentId}/skills — rỗng khi cờ skills
-  // tắt hoặc backend cũ chưa có endpoint (404).
-  Future<List<TopiPupilSkill>> getPupilSkills(String studentId) async {
+  // GET /recording/app/topi/students/{studentId}/skills — kỹ năng đã tính và
+  // dòng chờ xác nhận; rỗng khi cờ skills tắt hoặc backend cũ chưa có endpoint
+  // (404).
+  Future<TopiPupilSkills> getPupilSkills(String studentId) async {
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         '/recording/app/topi/students/$studentId/skills',
       );
-      return parsePupilSkills(_body(res.data));
+      return TopiPupilSkills.fromJson(_body(res.data));
     } on DioException catch (e) {
-      if (e.response?.statusCode == 404) return const [];
+      if (e.response?.statusCode == 404) return TopiPupilSkills.none;
       rethrow;
     }
   }

@@ -56,7 +56,9 @@ void main() {
       const PupilSkillsCard(studentId: 's1', studentName: 'An'),
       [
         topiFlagsNowProvider.overrideWithValue(const TopiFlags(skills: true)),
-        pupilSkillsProvider('s1').overrideWith((ref) async => skills),
+        pupilSkillsProvider(
+          's1',
+        ).overrideWith((ref) async => const TopiPupilSkills(skills: skills)),
       ],
     );
     await tester.pump();

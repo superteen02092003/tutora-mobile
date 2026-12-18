@@ -46,6 +46,7 @@ void main() {
   AppRecordingStatusDto awaiting({
     String? content = 'Ôn phân số.',
     bool? aiDrafted,
+    int? skillsPending,
   }) => AppRecordingStatusDto(
     recordingId: 'rec-1',
     status: 'awaiting_approval',
@@ -53,6 +54,7 @@ void main() {
     lessonContent: content,
     zaloContent: content,
     aiDrafted: aiDrafted,
+    skillsPending: skillsPending,
   );
 
   testWidgets('preview says a sent report cannot be changed (S4-5)', (
@@ -85,6 +87,30 @@ void main() {
     expect(find.textContaining('AI đã viết sẵn'), findsNothing);
     expect(find.textContaining('AI soạn'), findsNothing);
     expect(find.textContaining('Bạn tự viết'), findsWidgets);
+  });
+
+  test('skillsPending is read from the status', () {
+    AppRecordingStatusDto p(Object? v) => AppRecordingStatusDto.fromJson({
+      'status': 'awaiting_approval',
+      'skillsPending': v,
+    });
+    expect(p(2).skillsPending, 2);
+    expect(p(null).skillsPending, isNull);
+  });
+
+  testWidgets('lines not marked yet: "Còn N dòng chưa chốt" before sending', (
+    tester,
+  ) async {
+    await pump(tester, awaiting(skillsPending: 2));
+    expect(find.textContaining('Còn 2 dòng chưa chốt.'), findsOneWidget);
+    expect(find.textContaining('chỉ được tính khi bạn bấm "Đúng"'), findsOne);
+  });
+
+  testWidgets('every line marked, or no skills: no reminder', (tester) async {
+    await pump(tester, awaiting(skillsPending: 0));
+    expect(find.textContaining('dòng chưa chốt'), findsNothing);
+    await pump(tester, awaiting());
+    expect(find.textContaining('dòng chưa chốt'), findsNothing);
   });
 
   testWidgets('waiting: 5–10 minutes for 1–2 hours, the tutor may leave', (

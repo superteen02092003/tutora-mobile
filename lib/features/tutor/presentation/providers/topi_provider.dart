@@ -30,16 +30,17 @@ final AutoDisposeFutureProviderFamily<LessonTopi?, String> lessonTopiProvider =
           ref.read(topiDatasourceProvider).getLessonTopi(lessonId),
     );
 
-/// Mọi kỹ năng Topi đã thấy của một học sinh (hồ sơ, danh sách theo mức).
-/// Rỗng khi cờ `skills` tắt, backend cũ, hoặc lỗi mạng (thẻ cũ thay thế).
-final AutoDisposeFutureProviderFamily<List<TopiPupilSkill>, String>
+/// Mọi kỹ năng Topi đã tính của một học sinh (hồ sơ, danh sách theo mức), và
+/// các dòng chờ gia sư xác nhận. Rỗng khi cờ `skills` tắt, backend cũ, hoặc
+/// lỗi mạng (thẻ cũ thay thế).
+final AutoDisposeFutureProviderFamily<TopiPupilSkills, String>
 pupilSkillsProvider = FutureProvider.autoDispose
-    .family<List<TopiPupilSkill>, String>((ref, studentId) async {
-      if (!ref.watch(topiFlagsNowProvider).skills) return const [];
+    .family<TopiPupilSkills, String>((ref, studentId) async {
+      if (!ref.watch(topiFlagsNowProvider).skills) return TopiPupilSkills.none;
       try {
         return await ref.read(topiDatasourceProvider).getPupilSkills(studentId);
       } on Object catch (e) {
         debugPrint('Pupil skills unavailable: $e');
-        return const [];
+        return TopiPupilSkills.none;
       }
     });

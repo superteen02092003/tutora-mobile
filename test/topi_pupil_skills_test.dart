@@ -12,7 +12,7 @@ void main() {
   test('pupil skills from the fake backend', () async {
     final fake = FakeBackend(now: DateTime(2026, 11, 16, 10));
     final ds = TopiDatasource(Dio()..httpClientAdapter = fake);
-    final skills = await ds.getPupilSkills('stu-minh-an');
+    final skills = (await ds.getPupilSkills('stu-minh-an')).skills;
     expect(
       fake.log.last,
       'GET /recording/app/topi/students/stu-minh-an/skills',

@@ -183,6 +183,23 @@ class _TutorReportReviewScreenState
     return (content: content, homework: homework, notes: notes);
   }
 
+  /// Tab "Phân tích" của buổi: lỗ hổng và các dòng kỹ năng để chốt. Quay lại
+  /// thì tải lại, để "Còn N dòng chưa chốt" đúng với các dòng vừa bấm.
+  Future<void> _openAnalysis() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TutorRecordingDetailScreen(
+          args: RecordingDetailArgs(
+            recordingId: widget.args.recordingId,
+            studentName: _name,
+            initialTab: 0,
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   /// "Xem cả tin nhắn Zalo ›": đúng những gì phụ huynh nhận (chỉ xem).
   void _openPreview() {
     final v = _validated();
@@ -358,18 +375,18 @@ class _TutorReportReviewScreenState
                       CanvasCta(
                         label: 'Cùng xem phân tích buổi học từ Topi',
                         icon: const Icon(Icons.auto_awesome_rounded, size: 20),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => TutorRecordingDetailScreen(
-                              args: RecordingDetailArgs(
-                                recordingId: widget.args.recordingId,
-                                studentName: _name,
-                                initialTab: 0,
-                              ),
-                            ),
-                          ),
-                        ),
+                        onPressed: _openAnalysis,
                       ),
+                      // Kỹ năng chỉ được tính khi gia sư bấm "Đúng"
+                      // (2026-12-18); duyệt báo cáo không chốt các dòng.
+                      if ((s.skillsPending ?? 0) > 0) ...[
+                        const SizedBox(height: 10),
+                        _Notice(
+                          'Còn ${s.skillsPending} dòng chưa chốt. Kỹ năng Topi '
+                          'tìm thấy chỉ được tính khi bạn bấm "Đúng" trong '
+                          'phân tích buổi học.',
+                        ),
+                      ],
                     ],
                     if (!sent) ...[
                       const SizedBox(height: 16),

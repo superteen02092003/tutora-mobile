@@ -483,3 +483,87 @@ class TopiPupilSkill {
 List<TopiPupilSkill> parsePupilSkills(Map<String, dynamic> j) => _list(
   _get(j, 'skills'),
 ).map(TopiPupilSkill.fromJson).whereType<TopiPupilSkill>().toList();
+
+/// Một dòng Topi tìm thấy ở buổi của gia sư mà gia sư chưa bấm "Đúng" hay
+/// "Không đúng" (`pendingConfirmations`). Từ 2026-12-18 dòng chỉ được tính vào
+/// mức và sao sau khi gia sư bấm "Đúng".
+class TopiPendingRow {
+  const TopiPendingRow({
+    required this.lessonId,
+    required this.rowId,
+    required this.node,
+    this.lessonDate,
+    this.name,
+    this.fromLevel,
+    this.toLevel,
+    this.firstSeen = false,
+    this.exercise,
+  });
+
+  static TopiPendingRow? fromJson(Map<String, dynamic> j) {
+    final lessonId = _str(j, 'lessonId');
+    final rowId = _str(j, 'rowId');
+    final node = _str(j, 'node');
+    if (lessonId == null || rowId == null || node == null) return null;
+    return TopiPendingRow(
+      lessonId: lessonId,
+      rowId: rowId,
+      node: node,
+      lessonDate: DateTime.tryParse(_str(j, 'lessonDate') ?? ''),
+      name: _str(j, 'nameVi'),
+      fromLevel: TopiLevel.parse(_str(j, 'fromLevel')),
+      toLevel: TopiLevel.parse(_str(j, 'toLevel')),
+      firstSeen: _bool(j, 'firstSeen'),
+      exercise: _str(j, 'exercise'),
+    );
+  }
+
+  final String lessonId;
+
+  /// Id của dòng trong "Kỹ năng tìm thấy trong buổi".
+  final String rowId;
+  final String node;
+
+  /// Ngày học (giờ Việt Nam).
+  final DateTime? lessonDate;
+  final String? name;
+
+  /// Null khi lần đầu gặp.
+  final TopiLevel? fromLevel;
+  final TopiLevel? toLevel;
+  final bool firstSeen;
+
+  /// Đề bài ngắn (tối đa 120 ký tự).
+  final String? exercise;
+
+  String get title => name ?? node;
+}
+
+/// `GET /recording/app/topi/students/{id}/skills`: các kỹ năng đã tính, và các
+/// dòng đang chờ gia sư xác nhận (chưa tính).
+class TopiPupilSkills {
+  const TopiPupilSkills({
+    this.skills = const [],
+    this.pending = const [],
+    int? pendingCount,
+  }) : _pendingCount = pendingCount;
+
+  factory TopiPupilSkills.fromJson(Map<String, dynamic> j) => TopiPupilSkills(
+    skills: parsePupilSkills(j),
+    pending: _list(
+      _get(j, 'pendingConfirmations'),
+    ).map(TopiPendingRow.fromJson).whereType<TopiPendingRow>().toList(),
+    pendingCount: _int(j, 'pendingCount'),
+  );
+
+  /// Cờ `skills` tắt, backend cũ hoặc lỗi mạng.
+  static const none = TopiPupilSkills();
+
+  final List<TopiPupilSkill> skills;
+
+  /// Cũ nhất trước.
+  final List<TopiPendingRow> pending;
+  final int? _pendingCount;
+
+  int get pendingCount => _pendingCount ?? pending.length;
+}

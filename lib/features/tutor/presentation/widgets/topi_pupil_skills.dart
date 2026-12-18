@@ -80,8 +80,8 @@ Future<void> showTopiLevelsSheet(BuildContext context) =>
               Text('4 mức kỹ năng', style: TutorType.sectionTitle()),
               const SizedBox(height: 4),
               Text(
-                'AI đề xuất mức từ bản ghi; dòng bạn bấm "Không đúng" sẽ không tính. Các '
-                'mức đang thử nghiệm.',
+                'AI đề xuất mức từ bản ghi; chỉ dòng bạn bấm "Đúng" mới được '
+                'tính. Các mức đang thử nghiệm.',
                 style: TutorType.rowSub(),
               ),
               const SizedBox(height: 8),
@@ -196,12 +196,15 @@ class PupilSkillsCard extends ConsumerWidget {
     if (!ref.watch(topiFlagsNowProvider).skills) {
       return const SizedBox.shrink();
     }
-    final skills =
-        ref.watch(pupilSkillsProvider(studentId)).valueOrNull ??
-        const <TopiPupilSkill>[];
+    final data = ref.watch(pupilSkillsProvider(studentId)).valueOrNull;
+    // Đang tải: chưa biết có dòng chờ xác nhận không.
+    if (data == null) return const SizedBox.shrink();
+    final skills = data.skills;
     if (skills.isEmpty) {
       final id = fallbackLessonId;
-      if (id == null) return const SizedBox.shrink();
+      // Còn dòng chờ xác nhận: chưa có mức nào được tính, và kỹ năng Topi đề
+      // xuất ở buổi gần nhất không thay cho mức ([PupilPendingSkills] nói rõ).
+      if (id == null || data.pendingCount > 0) return const SizedBox.shrink();
       return TopiSkillsSection(
         lessonId: id,
         title: 'Kỹ năng ở buổi gần nhất',
@@ -299,6 +302,125 @@ class PupilSkillsCard extends ConsumerWidget {
   }
 }
 
+/// "Mới: Tiến bộ" / "Cần học → Tiến bộ".
+String _pendingChange(TopiPendingRow r) {
+  final to = r.toLevel == null ? '' : topiLevelLabel(r.toLevel!);
+  final from = r.fromLevel;
+  if (r.firstSeen || from == null) return 'Mới: $to';
+  return '${topiLevelLabel(from)} → $to';
+}
+
+/// "Chờ bạn xác nhận" trên hồ sơ (quyết định 2026-12-18): các dòng Topi tìm
+/// thấy ở các buổi của bạn mà bạn chưa bấm "Đúng" hay "Không đúng". Chưa tính
+/// vào mức ở trên; chạm một dòng mở phân tích của buổi đó để xác nhận. Ẩn khi
+/// không có dòng nào.
+class PupilPendingSkills extends ConsumerStatefulWidget {
+  const PupilPendingSkills({
+    required this.studentId,
+    required this.onOpen,
+    this.padding = const EdgeInsets.only(top: 16),
+    super.key,
+  });
+
+  final String studentId;
+
+  /// Mở phân tích của buổi có dòng này.
+  final void Function(TopiPendingRow row) onOpen;
+  final EdgeInsets padding;
+
+  @override
+  ConsumerState<PupilPendingSkills> createState() => _PupilPendingSkillsState();
+}
+
+class _PupilPendingSkillsState extends ConsumerState<PupilPendingSkills> {
+  /// Số dòng hiện khi chưa bấm "Xem cả".
+  static const _first = 5;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(pupilSkillsProvider(widget.studentId)).valueOrNull;
+    final rows = data?.pending ?? const <TopiPendingRow>[];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final count = data!.pendingCount;
+    final shown = _all ? rows : rows.take(_first).toList();
+    return Padding(
+      padding: widget.padding,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        decoration: TutorSurface.card(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Chờ bạn xác nhận · $count', // "Waiting for you to confirm"
+              style: TutorType.body(),
+            ),
+            Text(
+              // "Found by Topi in the recorded lessons. Not counted in the
+              // levels yet: only lines you mark "Đúng" count."
+              'Topi tìm thấy ở các buổi đã ghi âm. Chưa tính vào mức kỹ năng: '
+              'chỉ dòng bạn bấm "Đúng" mới được tính.',
+              style: TutorType.rowSub(),
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < shown.length; i++)
+              InkWell(
+                onTap: () => widget.onOpen(shown[i]),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: i == 0 ? BorderSide.none : TutorSurface.rule,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(shown[i].title, style: TutorType.body()),
+                            Text(
+                              [
+                                if (shown[i].lessonDate case final d?)
+                                  'Buổi ${d.day}/${d.month}',
+                                _pendingChange(shown[i]),
+                                if ((shown[i].exercise ?? '').isNotEmpty)
+                                  shown[i].exercise!,
+                              ].join(' · '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TutorType.rowSub(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const CanvasChevron(),
+                    ],
+                  ),
+                ),
+              ),
+            if (!_all && rows.length > _first)
+              InkWell(
+                onTap: () => setState(() => _all = true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Xem cả ${rows.length} dòng', // "See all N lines"
+                    style: TutorType.rowSub(color: TutorColors.ink),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Dòng "Ôn lại để lên Vững" dưới "Cần luyện tập": số kỹ năng Chuẩn đã đến
 /// hạn kiểm tra lại. Ẩn khi học sinh chưa có kỹ năng Chuẩn.
 class PupilReviewRow extends ConsumerWidget {
@@ -314,7 +436,7 @@ class PupilReviewRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final skills =
-        ref.watch(pupilSkillsProvider(studentId)).valueOrNull ??
+        ref.watch(pupilSkillsProvider(studentId)).valueOrNull?.skills ??
         const <TopiPupilSkill>[];
     final standard = skills
         .where((s) => s.level == TopiLevel.standard)
@@ -377,7 +499,7 @@ class TopiPupilSkillsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final skills =
-        ref.watch(pupilSkillsProvider(studentId)).valueOrNull ??
+        ref.watch(pupilSkillsProvider(studentId)).valueOrNull?.skills ??
         const <TopiPupilSkill>[];
     final today = DateTime.now();
     final practise =

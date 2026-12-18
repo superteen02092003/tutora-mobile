@@ -191,6 +191,23 @@ class TutorStudentDetailScreen extends ConsumerWidget {
                                   fallbackLessonId: latestReported.lessonId,
                                 ),
                               ),
+                            // Dòng Topi tìm thấy chưa được chốt: chưa tính vào
+                            // mức ở trên. Tự ẩn khi không có.
+                            Padding(
+                              padding: gutter,
+                              child: PupilPendingSkills(
+                                studentId: student.studentId,
+                                onOpen: (row) =>
+                                    TutorRecordingDetailScreen.open(
+                                      context,
+                                      RecordingDetailArgs(
+                                        recordingId: row.lessonId,
+                                        studentName: student.fullName,
+                                        initialTab: 0,
+                                      ),
+                                    ),
+                              ),
+                            ),
                             // Gợi ý trước buổi luôn hiện khi đã có buổi có báo
                             // cáo — kể cả khi chưa lên lịch buổi tới.
                             if (latestReported != null)
@@ -531,7 +548,7 @@ class _GapsBlock extends ConsumerWidget {
     final shown = [...plan.gaps]..sort((a, b) => rank(a).compareTo(rank(b)));
     // A2 (Michael 16/11): cùng một kỹ năng thì cùng một mức với thẻ kỹ năng.
     final skills =
-        ref.watch(pupilSkillsProvider(studentId)).valueOrNull ??
+        ref.watch(pupilSkillsProvider(studentId)).valueOrNull?.skills ??
         const <TopiPupilSkill>[];
     TopiLevel? levelOf(TopiGap g) => gapLevel(g, skills);
     final from = planFrom;

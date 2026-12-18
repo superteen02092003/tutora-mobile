@@ -231,6 +231,7 @@ class AppRecordingStatusDto {
     this.parentPhone,
     this.deliveryError,
     this.aiDrafted,
+    this.skillsPending,
   });
 
   factory AppRecordingStatusDto.fromJson(Map<String, dynamic> j) =>
@@ -276,6 +277,7 @@ class AppRecordingStatusDto {
         parentPhone: j['parentPhone'] as String?,
         deliveryError: j['deliveryError'] as String?,
         aiDrafted: j['aiDrafted'] as bool?,
+        skillsPending: (j['skillsPending'] as num?)?.toInt(),
       );
 
   /// BE lưu `timestamp without time zone` theo UTC và trả về KHÔNG có "Z" —
@@ -291,6 +293,11 @@ class AppRecordingStatusDto {
   /// The report text was drafted by Topi (true), by the tutor (false), or
   /// there is no report yet / an old backend (null).
   final bool? aiDrafted;
+
+  /// Dòng "Kỹ năng tìm thấy trong buổi" chưa bấm "Đúng" hay "Không đúng"
+  /// ("Còn N dòng chưa chốt"); null khi chưa có báo cáo, cờ skills tắt hoặc
+  /// backend cũ.
+  final int? skillsPending;
 
   /// Có khi buổi thuộc booking; null với học sinh ngoài nền tảng.
   final int? classSessionId;

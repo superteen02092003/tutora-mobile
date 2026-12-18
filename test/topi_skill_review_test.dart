@@ -107,10 +107,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.calls, ['confirmed|']);
     expect(find.textContaining('Bạn xác nhận'), findsOneWidget);
-    // S4-4: no star is promised at review, and lines left alone count.
+    // S4-4: no star is promised at review. Since 2026-12-18 only lines marked
+    // "Đúng" count; a line left alone waits.
     expect(find.textContaining('tính sao'), findsNothing);
+    expect(find.textContaining('để nguyên vẫn được tính'), findsNothing);
     expect(
-      find.textContaining('Dòng bạn để nguyên vẫn được tính'),
+      find.textContaining('Chỉ dòng bạn bấm "Đúng" mới được tính'),
       findsOneWidget,
     );
   });

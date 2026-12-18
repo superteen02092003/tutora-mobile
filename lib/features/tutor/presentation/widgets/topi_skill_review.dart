@@ -24,8 +24,10 @@ const skillRejectReasons = [
 const skillWrongReason = 'Sai kỹ năng';
 
 /// "Kỹ năng tìm thấy trong buổi": mỗi thay đổi Topi đề xuất, gia sư bấm Đúng
-/// hoặc Không đúng (lý do, sửa kỹ năng). Lines left alone count for levels;
-/// only rejected or corrected ones do not (spec :761, C11). Tự ẩn khi cờ `skills` tắt hoặc buổi chưa có đề xuất.
+/// hoặc Không đúng (lý do, sửa kỹ năng). Since 2026-12-18 a line counts for
+/// levels and stars only once the tutor marks it "Đúng"; a line left alone
+/// waits, a rejected one never counts, a corrected one counts for the new
+/// skill. Tự ẩn khi cờ `skills` tắt hoặc buổi chưa có đề xuất.
 class TopiSkillReviewSection extends ConsumerStatefulWidget {
   const TopiSkillReviewSection({
     required this.lessonId,
@@ -89,8 +91,8 @@ class _TopiSkillReviewSectionState
         _asking.remove(it.id);
         _picking.remove(it.id);
       });
-      // A rejected line no longer counts: refresh the lesson and the pupil's
-      // levels (the pupil page behind this screen).
+      // A line counts only once confirmed: refresh the lesson and the pupil's
+      // levels and waiting lines (the pupil page behind this screen).
       ref
         ..invalidate(lessonTopiProvider(widget.lessonId))
         ..invalidate(pupilSkillsProvider);
@@ -183,8 +185,10 @@ class _TopiSkillReviewSectionState
             ),
             const SizedBox(height: 4),
             Text(
-              'Dòng bạn để nguyên vẫn được tính; dòng bạn bấm "Không đúng" '
-              'sẽ không tính.',
+              // "Only lines you mark "Đúng" count for the skill levels; the
+              // others wait for you."
+              'Chỉ dòng bạn bấm "Đúng" mới được tính vào mức kỹ năng; dòng '
+              'chưa bấm sẽ chờ bạn.',
               style: TutorType.caption(),
             ),
             for (final it in items) _row(it),
