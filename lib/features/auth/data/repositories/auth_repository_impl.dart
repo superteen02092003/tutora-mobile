@@ -168,7 +168,7 @@ class AuthRepositoryImpl implements AuthRepository {
       'Mã OTP không đúng hoặc đã hết hạn.',
     ),
     NetworkException() => const NetworkFailure(),
-    ServerException() => ServerFailure(e.message),
+    ServerException(:final code) => ServerFailure(e.message, code),
     _ => const ServerFailure(),
   };
 }

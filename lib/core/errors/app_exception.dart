@@ -14,8 +14,15 @@ final class UnauthorizedException extends AppException {
 }
 
 final class ServerException extends AppException {
-  const ServerException([super.message = 'Lỗi máy chủ. Vui lòng thử lại sau.']);
-  const ServerException.withMessage(String message) : this(message);
+  const ServerException([
+    super.message = 'Lỗi máy chủ. Vui lòng thử lại sau.',
+    this.code,
+  ]);
+  const ServerException.withMessage(String message, [String? code])
+    : this(message, code);
+
+  /// The server's `error.code`, e.g. `signup_pending`.
+  final String? code;
 }
 
 final class NotFoundException extends AppException {

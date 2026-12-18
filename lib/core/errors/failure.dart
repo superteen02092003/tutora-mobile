@@ -13,7 +13,13 @@ final class AuthFailure extends Failure {
 }
 
 final class ServerFailure extends Failure {
-  const ServerFailure([super.message = 'Lỗi máy chủ. Vui lòng thử lại sau.']);
+  const ServerFailure([
+    super.message = 'Lỗi máy chủ. Vui lòng thử lại sau.',
+    this.code,
+  ]);
+
+  /// The server's `error.code`, e.g. `signup_pending`.
+  final String? code;
 }
 
 final class NotFoundFailure extends Failure {

@@ -127,6 +127,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           type: AppToastType.error,
         );
         ref.read(registerControllerProvider.notifier).resetError();
+        // A sign-up for this phone still waits for its code: open the code
+        // screen, the only place with 'resend'.
+        if (state.code == 'signup_pending' && state.phone != null) {
+          unawaited(
+            context.push(
+              AppRoutes.otp,
+              extra: OtpArgs(phone: state.phone!, mode: OtpMode.register),
+            ),
+          );
+        }
       }
     });
 

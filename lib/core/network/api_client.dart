@@ -71,8 +71,16 @@ AppException mapDioException(DioException e) {
       _ => ServerException.withMessage(
         (e.response?.data as Map<String, dynamic>?)?['message'] as String? ??
             'Lỗi không xác định.',
+        _errorCode(e.response?.data),
       ),
     },
     _ => const NetworkException(),
   };
+}
+
+/// `error.code` of a backend error body, if any.
+String? _errorCode(Object? data) {
+  final error = data is Map ? data['error'] : null;
+  final code = error is Map ? error['code'] : null;
+  return code is String ? code : null;
 }

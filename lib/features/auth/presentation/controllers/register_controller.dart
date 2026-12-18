@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutora/core/errors/failure.dart';
 import 'package:tutora/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:tutora/features/auth/domain/usecases/register_tutor_usecase.dart';
 
@@ -15,8 +16,12 @@ final class RegisterSuccess extends RegisterState {
 }
 
 final class RegisterError extends RegisterState {
-  RegisterError(this.message);
+  RegisterError(this.message, {this.code, this.phone});
   final String message;
+
+  /// The server's error code; `signup_pending` means a code is already out.
+  final String? code;
+  final String? phone;
 }
 
 class RegisterController extends StateNotifier<RegisterState> {
@@ -36,7 +41,12 @@ class RegisterController extends StateNotifier<RegisterState> {
       password: password,
     );
     if (result.failure != null) {
-      state = RegisterError(result.failure!.message);
+      final failure = result.failure!;
+      state = RegisterError(
+        failure.message,
+        code: failure is ServerFailure ? failure.code : null,
+        phone: phone,
+      );
     } else {
       state = RegisterSuccess(result.data ?? phone);
     }
