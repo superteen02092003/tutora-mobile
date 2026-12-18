@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutora/core/constants/tutor_colors.dart';
@@ -382,6 +383,10 @@ class _StatusChip extends StatelessWidget {
 
 // ── Báo cáo ──────────────────────────────────────────────────────────────────
 
+/// The server cuts each Zalo row at 200 characters without a word (spec :724,
+/// R17), so the app shows the limit and refuses to send above it.
+const _zaloRowMax = 200;
+
 /// Tab "Báo cáo": báo cáo cho phụ huynh. Đã duyệt/gửi: chỉ xem. Chờ duyệt hoặc AI
 /// lỗi: sửa 3 ô và gửi ngay tại đây (Khanh, 2026-12-13).
 class _ReportTab extends ConsumerStatefulWidget {
@@ -448,6 +453,16 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
       );
       return;
     }
+    if ([
+      _content,
+      _homework,
+      _notes,
+    ].any((c) => c.text.trim().characters.length > _zaloRowMax)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Mỗi mục tối đa $_zaloRowMax ký tự.')),
+      );
+      return;
+    }
     setState(() => _sending = true);
     try {
       final homework = _homework.text.trim();
@@ -498,6 +513,9 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
               controller: c,
               minLines: minLines,
               maxLines: null,
+              maxLength: _zaloRowMax,
+              // Do not cut text: a red counter asks the tutor to shorten it.
+              maxLengthEnforcement: MaxLengthEnforcement.none,
               style: TutorType.body(),
               decoration: InputDecoration(
                 isDense: true,

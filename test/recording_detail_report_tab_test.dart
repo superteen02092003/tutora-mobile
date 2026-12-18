@@ -14,9 +14,24 @@ class _Fake extends AppRecordingDatasource {
   _Fake(this.current) : super(Dio());
 
   AppRecordingStatusDto current;
+  int approveCalls = 0;
 
   @override
   Future<AppRecordingStatusDto> status(String recordingId) async => current;
+
+  @override
+  Future<AppRecordingStatusDto> approve(
+    String recordingId, {
+    required String lessonContent,
+    String? homework,
+    String? tutorNotes,
+    String? zaloContent,
+    String? zaloHomework,
+    String? zaloNotes,
+  }) async {
+    approveCalls++;
+    return current;
+  }
 
   @override
   Future<AppRecordingStatusDto> complete(
@@ -142,6 +157,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Của GS-1'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'abc'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('each field shows the 200 limit and over it is not sent (S4-7)', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      const AppRecordingStatusDto(
+        recordingId: 'rec-1',
+        status: 'awaiting_approval',
+        aiStatus: 'done',
+        zaloContent: 'Ôn phân số.',
+      ),
+    );
+    expect(find.text('11/200'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'a' * 350);
+    await tester.pump();
+    expect(find.text('350/200'), findsOneWidget);
+    final send = find.text('Gửi phụ huynh');
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pump();
+    expect(fake.approveCalls, 0);
+    expect(find.text('Mỗi mục tối đa 200 ký tự.'), findsOneWidget);
     await unmount(tester);
   });
 }
