@@ -20,6 +20,10 @@ abstract class ImportNotices {
   /// Việc tải chạy tiếp được khi app xuống nền.
   bool get keepsRunning;
 
+  /// Hỏi quyền thông báo khi chưa có; true khi tiến độ hiện được ở thanh thông
+  /// báo. Bị từ chối thì việc tải vẫn chạy, chỉ không hiện tiến độ.
+  Future<bool> askToShow();
+
   /// Bật, hoặc đổi chữ, thông báo đang tải; giữ app sống.
   Future<void> show(String text);
 
@@ -37,6 +41,9 @@ class NoImportNotices implements ImportNotices {
 
   @override
   bool get keepsRunning => false;
+
+  @override
+  Future<bool> askToShow() async => false;
 
   @override
   Future<void> show(String text) async {}
@@ -63,6 +70,20 @@ class AndroidImportNotices implements ImportNotices {
 
   @override
   bool get keepsRunning => true;
+
+  @override
+  Future<bool> askToShow() async {
+    try {
+      var p = await FlutterForegroundTask.checkNotificationPermission();
+      if (p == NotificationPermission.denied) {
+        p = await FlutterForegroundTask.requestNotificationPermission();
+      }
+      return p == NotificationPermission.granted;
+    } on Object catch (e) {
+      debugPrint('[import] notification permission: ${e.runtimeType}');
+      return false;
+    }
+  }
 
   @override
   Future<void> show(String text) async {

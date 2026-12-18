@@ -11,10 +11,17 @@ const _failed = 'Chưa tải lên được. Kiểm tra mạng rồi thử lại.
 
 /// Thông báo giả: ghi lại các lệnh theo thứ tự.
 class FakeNotices implements ImportNotices {
+  FakeNotices({this.allowed = true});
+
+  /// Gia sư cho quyền thông báo.
+  final bool allowed;
   final calls = <String>[];
 
   @override
   bool get keepsRunning => true;
+
+  @override
+  Future<bool> askToShow() async => allowed;
 
   @override
   Future<void> show(String text) async => calls.add('show $text');

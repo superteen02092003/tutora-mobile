@@ -539,6 +539,27 @@ void main() {
       },
     );
 
+    testWidgets('notifications refused: no promise of a progress notice', (
+      tester,
+    ) async {
+      await start(
+        tester,
+        [make('a.m4a', m4a(90))],
+        _UntilCancelled(),
+        const [],
+        FakeNotices(allowed: false),
+      );
+      await tester.tap(find.text('OK'));
+      await settle(tester);
+      expect(
+        find.text('Bạn có thể rời app: việc tải vẫn chạy.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('thanh thông báo'), findsNothing);
+      await tester.tap(find.text('Huỷ'));
+      await settle(tester);
+    });
+
     testWidgets('an unreadable file is named; nothing is sent', (tester) async {
       final (picker, api, _) = await start(tester, [
         make('a.m4a', m4a(90)),

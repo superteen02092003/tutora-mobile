@@ -87,6 +87,7 @@ abstract final class AppTheme {
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.ink,
+      linearTrackColor: AppColors.sage,
     ),
     textTheme: GoogleFonts.interTextTheme().copyWith(
       displayLarge: GoogleFonts.bricolageGrotesque(

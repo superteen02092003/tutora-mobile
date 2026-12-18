@@ -192,6 +192,10 @@ Future<void> _pickAndUpload(
     recordedAt = importStart(day, made, consented.schedule);
   }
 
+  // Hỏi trước khi tải, để hộp thoại chỉ hứa điều máy làm được.
+  final showsNotice = await notices.askToShow();
+  if (!context.mounted) return;
+
   final router = GoRouter.of(context);
   // Việc tải nằm ngoài hộp thoại: vẽ lại hộp thoại không làm mất chỗ đang tải.
   final upload = ImportUpload(
@@ -205,6 +209,7 @@ Future<void> _pickAndUpload(
     context,
     upload,
     keepsRunning: notices.keepsRunning,
+    showsNotice: showsNotice,
   );
   if (status == null) {
     // Gia sư huỷ, hoặc hộp thoại bị đóng vì hết phiên: ngừng tải. Server tự dọn
