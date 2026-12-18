@@ -89,8 +89,11 @@ class _TopiSkillReviewSectionState
         _asking.remove(it.id);
         _picking.remove(it.id);
       });
-      // Hồ sơ học sinh chỉ tính dòng đã xác nhận: làm mới phần kỹ năng.
-      ref.invalidate(lessonTopiProvider(widget.lessonId));
+      // A rejected line no longer counts: refresh the lesson and the pupil's
+      // levels (the pupil page behind this screen).
+      ref
+        ..invalidate(lessonTopiProvider(widget.lessonId))
+        ..invalidate(pupilSkillsProvider);
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context)

@@ -77,6 +77,10 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
   Timer? _poll;
   int? _tab;
 
+  /// Bumped when Topi's result may have changed (analysis finished, pull to
+  /// refresh): the analysis tab reloads Topi and the skill review.
+  int _topiGen = 0;
+
   static bool _isProcessing(AppRecordingStatusDto s) =>
       s.isAiRunning || s.status == 'processing';
 
@@ -96,13 +100,20 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     try {
       final s = await ref
           .read(appRecordingDatasourceProvider)
           .status(widget.args.recordingId);
       if (!mounted) return;
+      final prev = _s;
+      final done = prev != null && _isProcessing(prev) && !_isProcessing(s);
+      if (refresh || done) {
+        // A 404 cached while the AI ran means 'nothing yet', not 'nothing'.
+        ref.invalidate(lessonTopiProvider(widget.args.recordingId));
+      }
       setState(() {
+        if (refresh || done) _topiGen++;
         _s = s;
         _error = null;
         _tab ??=
@@ -255,9 +266,13 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                 Expanded(
                   child: RefreshIndicator(
                     color: TutorColors.primary,
-                    onRefresh: _load,
+                    onRefresh: () => _load(refresh: true),
                     child: switch (_tab) {
-                      0 => _AnalysisTab(status: s, name: name),
+                      0 => _AnalysisTab(
+                        status: s,
+                        name: name,
+                        topiGen: _topiGen,
+                      ),
                       1 => _MinutesTab(status: s),
                       _ => _ReportTab(
                         key: ValueKey('report-${s.recordingId}'),
@@ -635,11 +650,16 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
 }
 
 /// Tab "Phân tích": Topi đọc buổi học. Mỗi phần tự ẩn khi chưa có dữ liệu.
-class _AnalysisTab extends StatelessWidget {
-  const _AnalysisTab({required this.status, required this.name});
+class _AnalysisTab extends ConsumerWidget {
+  const _AnalysisTab({
+    required this.status,
+    required this.name,
+    this.topiGen = 0,
+  });
 
   final AppRecordingStatusDto status;
   final String name;
+  final int topiGen;
 
   static Widget _icon(IconData icon, Color color) => Padding(
     padding: const EdgeInsets.only(top: 2),
@@ -647,13 +667,26 @@ class _AnalysisTab extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = status;
     final m = s.sessionMinutes;
     final processing = s.isAiRunning || s.status == 'processing';
     final strengths = m?.strengths ?? const [];
     final difficulties = m?.difficulties ?? const [];
     final teaching = m?.teachingNotes ?? const [];
+    final flags = ref.watch(topiFlagsNowProvider);
+    final topi = flags.any
+        ? ref.watch(lessonTopiProvider(s.recordingId)).valueOrNull
+        : null;
+    final hasTopi =
+        (flags.plan && !(topi?.plan?.isEmpty ?? true)) ||
+        (flags.tips && !(topi?.tips?.isEmpty ?? true));
+    // Nothing to show at all: say so instead of a blank tab.
+    final empty =
+        !hasTopi &&
+        strengths.isEmpty &&
+        difficulties.isEmpty &&
+        teaching.isEmpty;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
@@ -680,7 +713,11 @@ class _AnalysisTab extends StatelessWidget {
         // Lỗ hổng em gặp và bạn đã dạy tốt gì (Khanh 2026-12-13); tự ẩn khi chưa có.
         _TopiGapsAndTips(lessonId: s.recordingId, difficulties: difficulties),
         // Lỗ hổng Topi đề xuất để bạn xác nhận đúng/không đúng; tự ẩn khi chưa có.
-        TopiSkillReviewSection(lessonId: s.recordingId, grade: s.grade),
+        TopiSkillReviewSection(
+          key: ValueKey('skills-${s.recordingId}-$topiGen'),
+          lessonId: s.recordingId,
+          grade: s.grade,
+        ),
         _NextLessonAdvice(lessonId: s.recordingId, teaching: teaching),
         // Kế hoạch buổi sau của Topi (kiểm tra đầu buổi, bài luyện); tự ẩn khi chưa có.
         TopiBeforeLessonEntry(
@@ -691,7 +728,7 @@ class _AnalysisTab extends StatelessWidget {
           ),
           padding: const EdgeInsets.only(top: 20),
         ),
-        if (!processing && m == null)
+        if (!processing && empty)
           const _Note(
             'Topi chưa có phân tích chữ cho buổi này. Lỗ hổng và kế hoạch buổi sau '
             'hiện ở đây khi Topi đọc xong bản ghi.',
