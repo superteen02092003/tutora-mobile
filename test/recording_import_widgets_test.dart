@@ -16,11 +16,13 @@ import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart'
 import 'package:tutora/features/tutor/data/models/app_recording_models.dart';
 import 'package:tutora/features/tutor/data/models/consent_text.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
+import 'package:tutora/features/tutor/data/services/import_keep_alive.dart';
 import 'package:tutora/features/tutor/data/services/recording_import.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/import_recording.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_report_review_screen.dart';
 import 'package:tutora/features/tutor/presentation/widgets/import_recording_widgets.dart';
 
+import 'import_keep_alive_test.dart' show FakeNotices;
 import 'support/import_fakes.dart';
 
 class _Picker extends FilePickerPlatform {
@@ -93,6 +95,26 @@ class _HangingApi extends FakeImportApi {
   }) {
     onSent?.call(2);
     return Completer<void>().future;
+  }
+}
+
+/// PUT chỉ dừng khi bị huỷ, như Dio thật.
+class _UntilCancelled extends FakeImportApi {
+  @override
+  Future<void> uploadChunk(
+    String url,
+    File file, {
+    required int start,
+    required int end,
+    void Function(int sent)? onSent,
+    CancelToken? cancelToken,
+  }) async {
+    onSent?.call(2);
+    await cancelToken!.whenCancel;
+    throw DioException.requestCancelled(
+      requestOptions: RequestOptions(path: url),
+      reason: null,
+    );
   }
 }
 
@@ -303,6 +325,7 @@ void main() {
       List<String> paths, [
       FakeImportApi? fake,
       List<RecorderLessonDto> lessons = const [],
+      ImportNotices notices = const NoImportNotices(),
     ]) async {
       phone(tester);
       // Máy ghi âm: chưa ghi gì; màn nhập chỉ hỏi "đang ghi không".
@@ -348,6 +371,7 @@ void main() {
           overrides: [
             appRecordingDatasourceProvider.overrideWithValue(api),
             recorderDatasourceProvider.overrideWithValue(_Lessons(lessons)),
+            importNoticesProvider.overrideWithValue(notices),
           ],
           child: MaterialApp.router(routerConfig: router),
         ),
@@ -487,6 +511,33 @@ void main() {
       await settle(tester);
       expect(api.log, isEmpty);
     });
+
+    testWidgets(
+      'Android: the tutor may leave; the notice goes with the dialog',
+      (
+        tester,
+      ) async {
+        final notices = FakeNotices();
+        await start(
+          tester,
+          [make('a.m4a', m4a(90))],
+          _UntilCancelled(),
+          const [],
+          notices,
+        );
+        await tester.tap(find.text('OK'));
+        await settle(tester);
+        expect(find.textContaining('Bạn có thể rời app'), findsOneWidget);
+        expect(find.text('Giữ app mở tới khi xong.'), findsNothing);
+        expect(
+          notices.calls,
+          contains(startsWith('show Đang tải file ghi âm…')),
+        );
+        await tester.tap(find.text('Huỷ'));
+        await settle(tester);
+        expect(notices.calls.last, 'hide');
+      },
+    );
 
     testWidgets('an unreadable file is named; nothing is sent', (tester) async {
       final (picker, api, _) = await start(tester, [

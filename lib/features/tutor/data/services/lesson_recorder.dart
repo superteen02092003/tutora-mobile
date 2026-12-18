@@ -115,6 +115,11 @@ class LessonRecorder {
     sampleRate: 16000,
   );
 
+  /// Foreground service đang là của ghi âm (loại microphone). Việc nhập file
+  /// khi đó không bật, đổi chữ hay tắt service (import_keep_alive.dart).
+  static bool get ownsService => _ownsService;
+  static bool _ownsService = false;
+
   final Duration _segmentLength;
   final AudioRecorder _recorder = AudioRecorder();
   final List<RecordedSegment> _segments = [];
@@ -340,12 +345,16 @@ class LessonRecorder {
     );
 
     if (await FlutterForegroundTask.isRunningService) {
-      await FlutterForegroundTask.restartService();
-      return;
+      // Service của việc nhập file (loại dataSync), hoặc còn sót: dừng rồi bật
+      // lại với loại và thông báo của ghi âm.
+      await FlutterForegroundTask.stopService();
     }
 
     await FlutterForegroundTask.startService(
       serviceId: 1001,
+      // Nói rõ loại: manifest khai cả dataSync cho việc nhập file, mà loại đó
+      // bị Android 15 giới hạn 6 giờ một ngày.
+      serviceTypes: const [ForegroundServiceTypes.microphone],
       // Thông báo này vừa là yêu cầu kỹ thuật của foreground service, vừa là
       // chỉ báo bắt buộc theo chính sách cửa hàng: người trong phòng phải nhìn
       // thấy được là máy đang ghi.
@@ -358,9 +367,11 @@ class LessonRecorder {
       ),
       callback: lessonRecorderCallback,
     );
+    _ownsService = true;
   }
 
   Future<void> _stopForegroundService() async {
+    _ownsService = false;
     if (await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.stopService();
     }

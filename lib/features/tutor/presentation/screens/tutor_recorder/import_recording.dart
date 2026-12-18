@@ -10,6 +10,7 @@ import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/features/tutor/data/datasources/app_recording_datasource.dart';
 import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
+import 'package:tutora/features/tutor/data/services/import_keep_alive.dart';
 import 'package:tutora/features/tutor/data/services/recording_import.dart';
 import 'package:tutora/features/tutor/presentation/providers/lesson_recorder_provider.dart';
 import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
@@ -21,7 +22,8 @@ import 'package:tutora/features/tutor/presentation/widgets/import_recording_widg
 /// "Nhập file ghi âm" trên màn chuẩn bị (handoff 2026-12-10): gia sư chọn một
 /// hoặc nhiều file của một buổi đã ghi bằng máy khác. App cắt file thành mẩu
 /// 16 MB vì kho không nhận file quá 50 MB (xem [ImportUpload]); bước chép lời
-/// và báo cáo chạy như cũ. Chỉ nhận m4a/mp4: kho ký URL với `audio/mp4`.
+/// và báo cáo chạy như cũ. Chỉ nhận m4a/mp4: kho ký URL với `audio/mp4`. Việc
+/// tải chạy tiếp khi gia sư rời app (xem [ImportKeepAlive]).
 Future<void> importRecordingFromPrep(
   BuildContext context,
   WidgetRef ref,
@@ -70,18 +72,23 @@ Future<void> importRecordingForStudent(
   final consented = await ensureRecordingConsent(context, ref, student);
   if (consented == null || !context.mounted) return;
 
+  // Việc tải chạy tiếp khi gia sư rời app, có thông báo tiến độ (Android).
+  final notices = ref.read(importNoticesProvider);
   _openImports++;
   ImportUpload? upload;
+  ImportKeepAlive? keepAlive;
   Future<void>? running;
   try {
-    await _pickAndUpload(context, ref, consented, say, (u) {
+    await _pickAndUpload(context, ref, consented, say, notices, (u) {
       upload = u;
+      keepAlive = ImportKeepAlive(u, notices)..start();
       return running = u.run();
     });
   } finally {
     // Dừng hẳn việc tải rồi mới xoá file đang đọc.
     upload?.cancel();
     await running;
+    await keepAlive?.dispose();
     _openImports--;
     await clearPickedFiles();
   }
@@ -109,6 +116,7 @@ Future<void> _pickAndUpload(
   WidgetRef ref,
   RecorderStudentDto consented,
   void Function(String) say,
+  ImportNotices notices,
   Future<void> Function(ImportUpload) run,
 ) async {
   // Android lọc theo kiểu MIME: đuôi m4a thành audio/mpeg, còn file ghi âm thật là audio/mp4 nên bị
@@ -193,7 +201,11 @@ Future<void> _pickAndUpload(
     recordedAt: recordedAt.isAfter(now) ? now : recordedAt,
   );
   unawaited(run(upload));
-  final status = await showImportProgress(context, upload);
+  final status = await showImportProgress(
+    context,
+    upload,
+    keepsRunning: notices.keepsRunning,
+  );
   if (status == null) {
     // Gia sư huỷ, hoặc hộp thoại bị đóng vì hết phiên: ngừng tải. Server tự dọn
     // các mẩu đã lên, trừ khi lệnh chốt đã tới nơi.

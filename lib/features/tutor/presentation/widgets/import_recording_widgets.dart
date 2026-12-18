@@ -243,19 +243,27 @@ class ImportLessonSheet extends StatelessWidget {
 }
 
 /// Hộp thoại theo dõi [upload]. Trả về buổi đã nhập, null khi gia sư huỷ.
+/// [keepsRunning]: việc tải chạy tiếp khi gia sư rời app.
 Future<AppRecordingStatusDto?> showImportProgress(
   BuildContext context,
-  ImportUpload upload,
-) => showDialog<AppRecordingStatusDto>(
+  ImportUpload upload, {
+  bool keepsRunning = false,
+}) => showDialog<AppRecordingStatusDto>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => ImportProgressDialog(upload: upload),
+  builder: (_) =>
+      ImportProgressDialog(upload: upload, keepsRunning: keepsRunning),
 );
 
 class ImportProgressDialog extends StatefulWidget {
-  const ImportProgressDialog({required this.upload, super.key});
+  const ImportProgressDialog({
+    required this.upload,
+    this.keepsRunning = false,
+    super.key,
+  });
 
   final ImportUpload upload;
+  final bool keepsRunning;
 
   @override
   State<ImportProgressDialog> createState() => _ImportProgressDialogState();
@@ -335,8 +343,16 @@ class _ImportProgressDialogState extends State<ImportProgressDialog> {
         const SizedBox(height: 14),
         LinearProgressIndicator(value: value),
         const SizedBox(height: 14),
-        // "Keep the app open until this is done."
-        Text('Giữ app mở tới khi xong.', style: TutorType.rowSub()),
+        Text(
+          widget.keepsRunning
+              // "You can leave the app: the upload goes on, its progress is in
+              // the notifications."
+              ? 'Bạn có thể rời app: việc tải vẫn chạy, tiến độ hiện ở '
+                    'thanh thông báo.'
+              // "Keep the app open until this is done."
+              : 'Giữ app mở tới khi xong.',
+          style: TutorType.rowSub(),
+        ),
       ],
     );
   }
