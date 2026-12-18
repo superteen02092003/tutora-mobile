@@ -110,6 +110,10 @@ class _TutorReportReviewScreenState
   /// Gia sư tự viết khi AI hỏng.
   bool _manual = false;
 
+  /// The fields hold Topi's draft. Not when the tutor writes after a failure,
+  /// nor when the backend says no AI draft was made (drafts off, Q2).
+  bool get _aiWritten => !_manual && (_status?.aiDrafted ?? true);
+
   bool _sending = false;
 
   @override
@@ -193,7 +197,7 @@ class _TutorReportReviewScreenState
             content: v.content,
             homework: v.homework,
             notes: v.notes,
-            aiDrafted: !_manual,
+            aiDrafted: _aiWritten,
           ),
         ),
       ),
@@ -231,7 +235,7 @@ class _TutorReportReviewScreenState
         lessonDay: s.startedAt ?? s.scheduledStart,
         deliveryChannel: r.deliveryChannel,
         deliveryStatus: r.deliveryStatus,
-        aiDrafted: !_manual,
+        aiDrafted: _aiWritten,
         hasParentPhone: (r.parentPhone ?? s.parentPhone ?? '').isNotEmpty,
         approvedAtUtc: DateTime.now().toUtc(),
       );
@@ -320,13 +324,13 @@ class _TutorReportReviewScreenState
       kicker = 'AI đang viết';
       body = const _StateCard.pending();
     } else {
-      kicker = _manual ? 'Bạn tự viết' : 'Cần bạn duyệt';
+      kicker = _aiWritten ? 'Cần bạn duyệt' : 'Bạn tự viết';
       body = _Editor(
         content: _content,
         homework: _homework,
         notes: _notes,
         drafts: _drafts,
-        aiWritten: !_manual,
+        aiWritten: _aiWritten,
       );
     }
 
@@ -438,7 +442,7 @@ class _TutorReportReviewScreenState
 
   /// "Gửi lúc 06:30 · AI soạn, bạn đã duyệt" (V56-Review).
   String _sendCaption(AppRecordingStatusDto s) {
-    final who = _manual ? 'Bạn tự viết' : 'AI soạn, bạn đã duyệt';
+    final who = _aiWritten ? 'AI soạn, bạn đã duyệt' : 'Bạn tự viết';
     // Buổi có booking: phụ huynh xem trên TopTutor, không qua Zalo.
     if (s.studentId == null) return 'Gửi ngay qua TopTutor · $who';
     return zaloQuietMorning() == null

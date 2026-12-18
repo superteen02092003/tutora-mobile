@@ -535,7 +535,8 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
                 ),
               ),
               const Spacer(),
-              if (!processing && !failedEmpty) const CanvasAiDraftTag(),
+              if (!processing && !failedEmpty && (s.aiDrafted ?? true))
+                const CanvasAiDraftTag(),
             ],
           ),
           if (processing && s.isAiSlow())

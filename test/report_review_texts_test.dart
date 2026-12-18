@@ -43,14 +43,17 @@ void main() {
     await tester.pump();
   }
 
-  AppRecordingStatusDto awaiting({String? content = 'Ôn phân số.'}) =>
-      AppRecordingStatusDto(
-        recordingId: 'rec-1',
-        status: 'awaiting_approval',
-        aiStatus: 'done',
-        lessonContent: content,
-        zaloContent: content,
-      );
+  AppRecordingStatusDto awaiting({
+    String? content = 'Ôn phân số.',
+    bool? aiDrafted,
+  }) => AppRecordingStatusDto(
+    recordingId: 'rec-1',
+    status: 'awaiting_approval',
+    aiStatus: 'done',
+    lessonContent: content,
+    zaloContent: content,
+    aiDrafted: aiDrafted,
+  );
 
   testWidgets('preview says a sent report cannot be changed (S4-5)', (
     tester,
@@ -62,5 +65,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kiểm tra kỹ: gửi rồi không sửa được'), findsOneWidget);
     expect(find.textContaining('gửi lại được sau khi gửi'), findsNothing);
+  });
+
+  test('aiDrafted is read from the status', () {
+    AppRecordingStatusDto p(Object? v) => AppRecordingStatusDto.fromJson({
+      'status': 'awaiting_approval',
+      'aiDrafted': v,
+    });
+    expect(p(true).aiDrafted, isTrue);
+    expect(p(false).aiDrafted, isFalse);
+    expect(p(null).aiDrafted, isNull);
+  });
+
+  testWidgets('no AI draft (drafts off): no Topi tag, tutor writes (S4-8)', (
+    tester,
+  ) async {
+    await pump(tester, awaiting(content: null, aiDrafted: false));
+    expect(find.text('Gợi ý của Topi'), findsNothing);
+    expect(find.textContaining('AI đã viết sẵn'), findsNothing);
+    expect(find.textContaining('AI soạn'), findsNothing);
+    expect(find.textContaining('Bạn tự viết'), findsWidgets);
+  });
+
+  testWidgets('AI draft: Topi tag and AI caption stay', (tester) async {
+    await pump(tester, awaiting(aiDrafted: true));
+    expect(find.text('Gợi ý của Topi'), findsWidgets);
+    expect(find.textContaining('AI đã viết sẵn'), findsOneWidget);
+    expect(find.textContaining('AI soạn, bạn đã duyệt'), findsOneWidget);
   });
 }

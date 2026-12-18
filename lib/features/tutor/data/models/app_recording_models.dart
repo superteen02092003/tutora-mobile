@@ -226,6 +226,7 @@ class AppRecordingStatusDto {
     this.sessionMinutes,
     this.parentPhone,
     this.deliveryError,
+    this.aiDrafted,
   });
 
   factory AppRecordingStatusDto.fromJson(Map<String, dynamic> j) =>
@@ -270,6 +271,7 @@ class AppRecordingStatusDto {
             : null,
         parentPhone: j['parentPhone'] as String?,
         deliveryError: j['deliveryError'] as String?,
+        aiDrafted: j['aiDrafted'] as bool?,
       );
 
   /// BE lưu `timestamp without time zone` theo UTC và trả về KHÔNG có "Z" —
@@ -281,6 +283,10 @@ class AppRecordingStatusDto {
   }
 
   final String recordingId;
+
+  /// The report text was drafted by Topi (true), by the tutor (false), or
+  /// there is no report yet / an old backend (null).
+  final bool? aiDrafted;
 
   /// Có khi buổi thuộc booking; null với học sinh ngoài nền tảng.
   final int? classSessionId;
