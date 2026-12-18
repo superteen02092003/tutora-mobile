@@ -24,7 +24,7 @@ int topiDots(TopiLevel l) => switch (l) {
 /// Câu ngắn nói mức bằng lời (dùng cạnh chấm ở "Cần luyện tập").
 String topiLevelPlain(TopiLevel l) => switch (l) {
   TopiLevel.toDo => 'còn làm sai',
-  TopiLevel.improving => 'làm được khi có gợi ý',
+  TopiLevel.improving => 'tự làm đúng trong buổi',
   TopiLevel.standard => 'tự làm đúng',
   TopiLevel.mastered => 'vững sau nhiều tuần',
 };
@@ -42,14 +42,15 @@ TopiLevel? gapLevel(TopiGap gap, List<TopiPupilSkill> skills) {
   return gap.level;
 }
 
-/// Tiêu chí của từng mức (skills-detector.md, bản nháp chưa kiểm chứng).
+/// Criteria of each level: decision 2026-12-08 items 2-4 (rules v8). Work
+/// done with help never counts.
 const _criteria = <TopiLevel, String>{
   TopiLevel.toDo: 'Đã gặp nhưng phần lớn làm sai, hoặc sai lặp lại ở 2 buổi.',
-  TopiLevel.improving: 'Làm được khi có gợi ý, hoặc đúng phần lớn.',
-  TopiLevel.standard:
-      'Tự làm đúng 2 bài mới, không cần gợi ý, ở buổi sau buổi đã học.',
+  TopiLevel.improving:
+      'Sau lỗi sai, tự làm đúng một bài mới trong buổi, không cần gợi ý.',
+  TopiLevel.standard: 'Tự làm đúng 1 bài, không cần gợi ý, ở buổi sau.',
   TopiLevel.mastered:
-      'Vẫn tự làm đúng khi kiểm tra lại sau ít nhất 3 tuần, trộn với bài khác.',
+      'Vẫn tự làm đúng, không cần gợi ý, ít nhất 2 tuần sau lần đúng đầu tiên.',
 };
 
 String _dm(DateTime d) =>
@@ -79,8 +80,8 @@ Future<void> showTopiLevelsSheet(BuildContext context) =>
               Text('4 mức kỹ năng', style: TutorType.sectionTitle()),
               const SizedBox(height: 4),
               Text(
-                'AI đề xuất mức từ bản ghi; bạn xác nhận khi lên Chuẩn hoặc '
-                'Vững.',
+                'AI đề xuất mức từ bản ghi; dòng bạn bác sẽ không tính. Các '
+                'mức đang thử nghiệm.',
                 style: TutorType.rowSub(),
               ),
               const SizedBox(height: 8),

@@ -24,8 +24,8 @@ const skillRejectReasons = [
 const skillWrongReason = 'Sai kỹ năng';
 
 /// "Kỹ năng tìm thấy trong buổi": mỗi thay đổi Topi đề xuất, gia sư bấm Đúng
-/// hoặc Không đúng (lý do, sửa kỹ năng). Chỉ dòng đã xác nhận mới tính mức và
-/// sao. Tự ẩn khi cờ `skills` tắt hoặc buổi chưa có đề xuất.
+/// hoặc Không đúng (lý do, sửa kỹ năng). Lines left alone count for levels;
+/// only rejected or corrected ones do not (spec :761, C11). Tự ẩn khi cờ `skills` tắt hoặc buổi chưa có đề xuất.
 class TopiSkillReviewSection extends ConsumerStatefulWidget {
   const TopiSkillReviewSection({
     required this.lessonId,
@@ -180,7 +180,8 @@ class _TopiSkillReviewSectionState
             ),
             const SizedBox(height: 4),
             Text(
-              'Chỉ dòng bạn xác nhận mới lên mức và có sao.',
+              'Dòng bạn để nguyên vẫn được tính. Dòng sai thì bác, dòng bạn '
+              'bác sẽ không tính.',
               style: TutorType.caption(),
             ),
             for (final it in items) _row(it),
@@ -513,7 +514,9 @@ class _TopiSkillReviewSectionState
   }
 
   static String _result(SkillReviewItem it) {
-    if (it.isConfirmed) return '✓ Bạn xác nhận${it.star ? ' · tính sao' : ''}';
+    // No star text until the star list ships: approval stores a confirmed
+    // star as 'unreviewed' (spec :786-787).
+    if (it.isConfirmed) return '✓ Bạn xác nhận';
     if ((it.correctedNameVi ?? it.correctedNode) != null) {
       return '✎ Đã sửa thành: ${it.correctedNameVi ?? it.correctedNode}';
     }

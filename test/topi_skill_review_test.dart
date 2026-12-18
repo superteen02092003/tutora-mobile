@@ -27,6 +27,7 @@ class _Fake extends TopiDatasource {
     reason: reason,
     exercise: 'Khai triển (x+4)²',
     atSec: 20,
+    star: true,
     context: const [
       SkillReviewLine(
         seg: 0,
@@ -106,6 +107,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.calls, ['confirmed|']);
     expect(find.textContaining('Bạn xác nhận'), findsOneWidget);
+    // S4-4: no star is promised at review, and lines left alone count.
+    expect(find.textContaining('tính sao'), findsNothing);
+    expect(
+      find.textContaining('Dòng bạn để nguyên vẫn được tính'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Không đúng: chọn lý do thì lưu bác kèm lý do', (tester) async {
