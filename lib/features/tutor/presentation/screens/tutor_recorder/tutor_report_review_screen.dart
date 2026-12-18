@@ -579,7 +579,8 @@ class _PreviewScreenState extends ConsumerState<_PreviewScreen> {
                 primary: 'Quay lại báo cáo',
                 onPrimary: () => Navigator.of(context).maybePop(),
                 outlined: true,
-                caption: 'Sửa và gửi lại được sau khi gửi',
+                // An approved report is frozen (spec :726).
+                caption: 'Kiểm tra kỹ: gửi rồi không sửa được',
               ),
             ],
           ),
