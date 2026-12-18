@@ -790,7 +790,9 @@ class _StudentRow extends StatelessWidget {
       if (student.isDeclined)
         'Phụ huynh từ chối ghi âm'
       else if (!student.hasConsent)
-        'Chưa có đồng ý ghi âm',
+        'Chưa có đồng ý ghi âm'
+      else if (!student.parentConfirmed)
+        'Chờ phụ huynh đồng ý',
     ].join(' · ');
     return _ChoiceTile(
       selected: selected,
@@ -816,7 +818,7 @@ class _StudentRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TutorType.rowSub(
-                      color: student.hasConsent
+                      color: student.parentConfirmed
                           ? TutorColors.ink3
                           : TutorColors.warning,
                     ),

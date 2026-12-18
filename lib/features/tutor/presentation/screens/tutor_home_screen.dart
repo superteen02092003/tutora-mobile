@@ -528,7 +528,7 @@ class _StudentCard extends StatelessWidget {
                           ? 'Hết hôm nay'
                           : 'Còn ${s.courseDaysLeft()} ngày',
                     )
-                  else if (!s.hasConsent)
+                  else if (!s.parentConfirmed)
                     const CanvasTag('Chờ đồng ý')
                   else
                     CanvasTag(

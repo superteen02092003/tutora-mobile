@@ -161,6 +161,10 @@ class RecorderStudentDto {
       consentStatus == 'tutor_confirmed' || consentStatus == 'parent_confirmed';
   bool get isDeclined => consentStatus == 'declined';
 
+  /// Only the parent's own confirmation lets the server record; the tutor's
+  /// tick (`tutor_confirmed`) alone does not. Use this for what is shown.
+  bool get parentConfirmed => consentStatus == 'parent_confirmed';
+
   /// Phiên bản nội dung đồng ý phụ huynh đã đọc (`v0` = xác nhận từ app cũ).
   final String? consentVersion;
 

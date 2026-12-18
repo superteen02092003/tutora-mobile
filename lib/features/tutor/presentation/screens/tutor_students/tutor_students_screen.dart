@@ -287,7 +287,7 @@ class _StudentCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     CourseStatusLabel(student: s),
-                    if (!s.hasConsent) ...[
+                    if (!s.parentConfirmed) ...[
                       const SizedBox(height: 6),
                       const CanvasTag('Chờ phụ huynh đồng ý'),
                     ],

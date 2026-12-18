@@ -637,11 +637,12 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final consent = switch (student.consentStatus) {
       'parent_confirmed' => 'Phụ huynh đã xác nhận đồng ý ghi âm',
-      'tutor_confirmed' => 'Bạn đã xác nhận phụ huynh đồng ý ghi âm',
+      'tutor_confirmed' => 'Chờ phụ huynh đồng ý',
       'declined' => 'Phụ huynh từ chối ghi âm',
       _ => 'Chưa có đồng ý ghi âm',
     };
-    final note = student.hasConsent
+    final ok = student.parentConfirmed;
+    final note = ok
         ? consent
         : '$consent · cần phụ huynh đồng ý trước khi ghi âm';
     return Padding(
@@ -659,22 +660,16 @@ class _BottomBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                student.hasConsent
-                    ? Icons.lock_outline_rounded
-                    : Icons.mic_off_outlined,
+                ok ? Icons.lock_outline_rounded : Icons.mic_off_outlined,
                 size: 16,
-                color: student.hasConsent
-                    ? TutorColors.ink3
-                    : TutorColors.warning,
+                color: ok ? TutorColors.ink3 : TutorColors.warning,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   note,
                   style: TutorType.caption(
-                    color: student.hasConsent
-                        ? TutorColors.ink3
-                        : TutorColors.warning,
+                    color: ok ? TutorColors.ink3 : TutorColors.warning,
                   ),
                 ),
               ),
