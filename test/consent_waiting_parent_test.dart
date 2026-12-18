@@ -46,13 +46,13 @@ void main() {
   ) async {
     await pumpDetail(tester, 'tutor_confirmed');
     expect(find.textContaining('Chờ phụ huynh đồng ý'), findsOneWidget);
-    expect(find.textContaining('cần phụ huynh đồng ý trước'), findsOneWidget);
+    expect(find.textContaining('chưa ghi âm được'), findsOneWidget);
     expect(find.textContaining('Bạn đã xác nhận'), findsNothing);
   });
 
   testWidgets('parent_confirmed: no warning', (tester) async {
     await pumpDetail(tester, 'parent_confirmed');
     expect(find.text('Phụ huynh đã xác nhận đồng ý ghi âm'), findsOneWidget);
-    expect(find.textContaining('cần phụ huynh đồng ý trước'), findsNothing);
+    expect(find.textContaining('chưa ghi âm được'), findsNothing);
   });
 }
