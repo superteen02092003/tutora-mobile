@@ -452,7 +452,9 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
       final sid = widget.status.studentId;
       if (sid != null) ref.invalidate(recorderStudentLessonsProvider(sid));
       messenger.showSnackBar(
-        const SnackBar(content: Text('Đã gửi báo cáo cho phụ huynh.')),
+        // Duyệt chưa chắc là đã gửi (tuần thử nghiệm, phụ huynh chưa liên kết Zalo):
+        // khung trạng thái bên dưới nói rõ.
+        const SnackBar(content: Text('Đã duyệt báo cáo.')),
       );
       await widget.onSent();
     } on Object catch (e) {
@@ -919,7 +921,10 @@ class _DeliveryState extends StatelessWidget {
       ),
       'pending' when s.deliveryChannel != 'booking' => (
         Icons.schedule_rounded,
-        'Đang chờ gửi qua Zalo',
+        // Máy chủ nói vì sao chưa gửi (vd. tuần thử nghiệm không gửi phụ huynh).
+        (s.deliveryError ?? '').trim().isNotEmpty
+            ? s.deliveryError!.trim()
+            : 'Đang chờ gửi qua Zalo',
         TutorColors.ink3,
       ),
       _ => null,

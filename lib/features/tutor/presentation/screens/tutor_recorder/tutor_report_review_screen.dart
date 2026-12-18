@@ -293,7 +293,9 @@ class _TutorReportReviewScreenState
         status: s,
         name: _name,
         text: s.deliveryChannel == 'zns' && s.deliveryStatus != 'sent'
-            ? 'Tin Zalo cho phụ huynh đang chờ gửi.'
+            ? ((s.deliveryError ?? '').trim().isNotEmpty
+                  ? s.deliveryError!.trim()
+                  : 'Tin Zalo cho phụ huynh đang chờ gửi.')
             : 'Phụ huynh đã nhận báo cáo buổi này.',
       );
     } else if (s.isFailed && !_manual) {
