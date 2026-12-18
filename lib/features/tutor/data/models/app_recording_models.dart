@@ -185,8 +185,12 @@ class SessionMinutesDto {
       decisions.isEmpty;
 }
 
+/// Thời gian chờ chép lời và phân tích. Đo 2026-12-17: buổi nhập 102 phút mất
+/// khoảng 8 phút (chép lời ~6, phân tích ~2).
+const aiWaitText = 'Buổi học 1–2 giờ thường mất khoảng 5–10 phút.';
+
 /// Trạng thái bản ghi + báo cáo AI khi đã có.
-/// Sau bao lâu thì báo "AI đang chậm" (một buổi 90 phút thường xong trong 1–2 phút).
+/// Sau bao lâu thì báo "AI đang chậm" (xem [aiWaitText]).
 const aiSlowAfter = Duration(minutes: 30);
 
 class AppRecordingStatusDto {

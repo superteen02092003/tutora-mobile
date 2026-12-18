@@ -594,7 +594,7 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
             )
           else if (processing)
             const _Note(
-              'AI đang viết báo cáo. Thường mất 1–2 phút — màn này tự cập nhật.',
+              'AI đang viết báo cáo. $aiWaitText Màn này tự cập nhật.',
             )
           else if (editable) ...[
             if (failedEmpty)
@@ -1165,7 +1165,7 @@ class _MinutesTab extends StatelessWidget {
             decoration: TutorSurface.card(),
             child: Text(
               processing
-                  ? 'AI đang tóm tắt buổi học. Thường mất 1–2 phút — màn này tự cập nhật.'
+                  ? 'AI đang tóm tắt buổi học. $aiWaitText Màn này tự cập nhật.'
                   : (m?.exercises.isNotEmpty ?? false)
                   ? 'Chưa có tóm tắt buổi cho bản ghi này.'
                   : 'Chưa có tóm tắt buổi cho bản ghi này.',

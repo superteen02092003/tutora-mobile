@@ -845,8 +845,9 @@ class _Field extends StatelessWidget {
 class _StateCard extends StatelessWidget {
   const _StateCard.pending()
     : title = 'Đang tạo báo cáo',
-      text =
-          'Bạn cứ đi, xong sẽ có thông báo. Thường mất 1–2 phút cho buổi 90 phút.',
+      // "A 1–2 hour lesson usually takes about 5–10 minutes. You can leave
+      // the app; a notification comes when it is ready."
+      text = '$aiWaitText Bạn có thể rời app, xong sẽ có thông báo.',
       action = null,
       onAction = null,
       pending = true;

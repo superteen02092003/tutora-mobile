@@ -87,6 +87,29 @@ void main() {
     expect(find.textContaining('Bạn tự viết'), findsWidgets);
   });
 
+  testWidgets('waiting: 5–10 minutes for 1–2 hours, the tutor may leave', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const AppRecordingStatusDto(
+        recordingId: 'rec-1',
+        status: 'processing',
+        aiStatus: 'processing',
+      ),
+    );
+    expect(find.text('Đang tạo báo cáo'), findsOneWidget);
+    expect(
+      find.text(
+        'Buổi học 1–2 giờ thường mất khoảng 5–10 phút. Bạn có thể rời app, '
+        'xong sẽ có thông báo.',
+      ),
+      findsOneWidget,
+    );
+    // Measured 2026-12-17: 8 minutes for 102 minutes, not 1–2.
+    expect(find.textContaining('1–2 phút'), findsNothing);
+  });
+
   testWidgets('AI draft: Topi tag and AI caption stay', (tester) async {
     await pump(tester, awaiting(aiDrafted: true));
     expect(find.text('Gợi ý của Topi'), findsWidgets);
