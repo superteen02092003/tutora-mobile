@@ -416,6 +416,21 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
   );
   bool _sending = false;
 
+  /// After 'Thử lại AI' the same state lives on: once the new draft is ready,
+  /// put it in the fields unless the tutor has started writing.
+  @override
+  void didUpdateWidget(_ReportTab old) {
+    super.didUpdateWidget(old);
+    final s = widget.status;
+    if (old.status.isAwaitingApproval || !s.isAwaitingApproval) return;
+    if ([_content, _homework, _notes].any((c) => c.text.trim().isNotEmpty)) {
+      return;
+    }
+    _content.text = _pick(s.zaloContent, s.lessonContent) ?? '';
+    _homework.text = _pick(s.zaloHomework, s.homework) ?? '';
+    _notes.text = _pick(s.zaloNotes, s.tutorNotes) ?? '';
+  }
+
   @override
   void dispose() {
     _content.dispose();

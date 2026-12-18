@@ -17,6 +17,18 @@ class _Fake extends AppRecordingDatasource {
 
   @override
   Future<AppRecordingStatusDto> status(String recordingId) async => current;
+
+  @override
+  Future<AppRecordingStatusDto> complete(
+    String recordingId,
+    int durationSec, {
+    DateTime? recordedAt,
+  }) async => current = AppRecordingStatusDto(
+    recordingId: recordingId,
+    status: 'processing',
+    aiStatus: 'pending',
+    partCount: current.partCount,
+  );
 }
 
 void main() {
@@ -75,6 +87,61 @@ void main() {
   testWidgets('an AI-drafted report keeps the Topi tag', (tester) async {
     await pump(tester, sent(aiDrafted: true));
     expect(find.text('Gợi ý của Topi'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('the new AI draft fills the fields after a retry (S4-6)', (
+    tester,
+  ) async {
+    // Failed with no text: the empty fields are drawn, then 'Thử lại AI'.
+    final fake = await pump(
+      tester,
+      const AppRecordingStatusDto(
+        recordingId: 'rec-1',
+        status: 'failed',
+        aiStatus: 'failed',
+        partCount: 2,
+      ),
+    );
+    expect(find.byType(TextField), findsNWidgets(3));
+    final retry = find.text('Thử lại AI');
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pump();
+    fake.current = const AppRecordingStatusDto(
+      recordingId: 'rec-1',
+      status: 'awaiting_approval',
+      aiStatus: 'done',
+      partCount: 2,
+      zaloContent: 'abc',
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'abc'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a field the tutor started is not overwritten', (tester) async {
+    final fake = await pump(
+      tester,
+      const AppRecordingStatusDto(
+        recordingId: 'rec-1',
+        status: 'failed',
+        aiStatus: 'failed',
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'Của GS-1');
+    fake.current = const AppRecordingStatusDto(
+      recordingId: 'rec-1',
+      status: 'awaiting_approval',
+      aiStatus: 'done',
+      zaloContent: 'abc',
+    );
+    // Pull to refresh reloads the status.
+    await tester.fling(find.byType(ListView).first, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Của GS-1'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'abc'), findsNothing);
     await unmount(tester);
   });
 }
