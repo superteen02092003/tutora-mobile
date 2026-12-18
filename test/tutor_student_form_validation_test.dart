@@ -134,4 +134,35 @@ void main() {
       expect(ds.created, hasLength(1));
     });
   }
+
+  testWidgets('hộp xoá học sinh nói rõ phần nào được giữ lại (S2-4)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          recorderDatasourceProvider.overrideWithValue(
+            _FakeRecorderDatasource(),
+          ),
+        ],
+        child: const MaterialApp(
+          home: TutorStudentFormScreen(
+            student: RecorderStudentDto(
+              studentId: 's-1',
+              fullName: 'Học sinh Mít',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('vẫn được giữ lại'), findsOneWidget);
+    expect(find.textContaining('Toàn bộ bản ghi âm'), findsNothing);
+  });
 }

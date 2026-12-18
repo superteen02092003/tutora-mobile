@@ -202,9 +202,11 @@ class _TutorStudentFormScreenState
           borderRadius: BorderRadius.circular(TutorSurface.radius),
         ),
         title: const Text('Xoá vĩnh viễn học sinh này?'),
+        // What the backend keeps follows spec 4.4.4 step 7 (Q5).
         content: const Text(
-          'Toàn bộ bản ghi âm, bản chép lời, báo cáo, lịch học và xác nhận đồng '
-          'ý của học sinh sẽ bị xoá và không khôi phục được.',
+          'Tên, liên hệ, ghi chú, bản ghi âm, nội dung báo cáo và các buổi sắp '
+          'tới của học sinh sẽ bị xoá và không khôi phục được. Xác nhận đồng ý '
+          'của phụ huynh và bản chép lời đã bỏ tên vẫn được giữ lại.',
         ),
         actions: [
           TextButton(
