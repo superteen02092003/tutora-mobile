@@ -209,10 +209,22 @@ class TopiPlan {
     return TopiPlan(
       gaps: [for (var i = 0; i < gaps.length; i++) TopiGap.fromJson(gaps[i], i)]
         ..sort((a, b) => a.rank.compareTo(b.rank)),
-      steps: _list(_get(j, 'steps')).map(TopiStep.fromJson).toList(),
+      steps: _steps(j),
       runsRead: runs == null ? null : _int(runs, 'read'),
       runsAsked: runs == null ? null : _int(runs, 'asked'),
     );
+  }
+
+  /// v1 sends `steps`; v2 sends only `check` (the next lesson's check
+  /// questions with answers): make it one 'check' step the screen can draw.
+  static List<TopiStep> _steps(Map<String, dynamic> j) {
+    final steps = _list(_get(j, 'steps')).map(TopiStep.fromJson).toList();
+    if (steps.isNotEmpty) return steps;
+    final check = TopiStep.fromJson({
+      'name': 'check',
+      'asks': _get(j, 'check'),
+    });
+    return check.asks.isEmpty ? steps : [check];
   }
 
   /// Topi đọc một buổi nhiều lần rồi bỏ phiếu (`runs`); thiếu lần đọc thì kết quả kém chắc hơn.
