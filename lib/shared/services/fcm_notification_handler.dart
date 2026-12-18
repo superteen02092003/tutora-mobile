@@ -11,6 +11,8 @@ import 'package:tutora/core/network/interceptors/auth_interceptor.dart'
 import 'package:tutora/core/router/app_routes.dart';
 import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/core/utils/jwt_utils.dart';
+import 'package:tutora/features/tutor/presentation/providers/recorder_provider.dart';
+import 'package:tutora/features/tutor/presentation/providers/topi_provider.dart';
 import 'package:tutora/features/tutor/presentation/screens/tutor_recorder/tutor_recording_detail_screen.dart';
 import 'package:tutora/shared/providers/notification_provider.dart';
 
@@ -206,11 +208,23 @@ final fcmNotificationHandlerProvider = Provider<FcmNotificationHandler>((ref) {
   return FcmNotificationHandler(
     ref.read(secureStorageProvider),
     ref.read(navigatorKeyProvider),
-    (type, referenceId) => refreshOnPush(ref, type),
+    (type, referenceId) => refreshOnPush(ref, type, referenceId),
   );
 });
 
 /// Nạp lại dữ liệu liên quan tới loại push vừa nhận.
-void refreshOnPush(Ref ref, String type) {
+///
+/// Báo cáo xong (hoặc AI lỗi) ở buổi [referenceId]: push không nói học sinh
+/// nào, nên tải lại các buổi và kỹ năng của mọi hồ sơ học sinh đang mở (thường
+/// là một; hồ sơ đã đóng không gọi API), và danh sách việc cần làm ở trang chủ.
+void refreshOnPush(Ref ref, String type, [String? referenceId]) {
   ref.invalidate(unreadCountProvider);
+  if (type != lessonReportReadyType && type != lessonReportFailedType) return;
+  ref
+    ..invalidate(recorderPendingReviewsProvider)
+    ..invalidate(recorderStudentLessonsProvider)
+    ..invalidate(pupilSkillsProvider);
+  if (referenceId != null && referenceId.isNotEmpty) {
+    ref.invalidate(lessonTopiProvider(referenceId));
+  }
 }

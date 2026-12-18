@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tutora/core/network/interceptors/auth_interceptor.dart'
     show navigatorKeyProvider;
 import 'package:tutora/core/router/app_routes.dart';
+import 'package:tutora/core/router/route_observer.dart';
 import 'package:tutora/core/storage/secure_storage.dart';
 import 'package:tutora/core/utils/jwt_utils.dart';
 import 'package:tutora/features/auth/presentation/pages/forgot_page.dart';
@@ -48,6 +49,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: navigatorKey,
+    // Hồ sơ học sinh tự tải lại khi gia sư quay về từ màn khác.
+    observers: [appRouteObserver],
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: true,
     redirect: (context, state) async {

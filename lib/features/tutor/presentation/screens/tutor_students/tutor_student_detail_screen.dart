@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutora/core/constants/tutor_colors.dart';
 import 'package:tutora/core/router/app_routes.dart';
+import 'package:tutora/core/router/route_observer.dart';
 import 'package:tutora/core/theme/tutor_design.dart';
 import 'package:tutora/features/tutor/data/datasources/recorder_datasource.dart';
 import 'package:tutora/features/tutor/data/models/recorder_models.dart';
@@ -28,7 +29,11 @@ import 'package:tutora/features/tutor/presentation/widgets/topi_ui.dart';
 
 /// Hồ sơ một học sinh ngoài nền tảng (canvas V5.6 Pupil): tên + lớp, kỹ năng,
 /// lỗ hổng, từng buổi học, phụ huynh + lịch, đồng ý ghi âm và nút ghi âm.
-class TutorStudentDetailScreen extends ConsumerWidget {
+///
+/// Tự tải lại (quyết định 2026-12-18) khi gia sư quay về từ màn khác (vd. báo
+/// cáo), khi app trở lại từ nền, và khi có push báo cáo xong (`refreshOnPush`).
+/// Chỉ tải lại các buổi và kỹ năng của học sinh này.
+class TutorStudentDetailScreen extends ConsumerStatefulWidget {
   const TutorStudentDetailScreen({required this.studentId, super.key});
 
   final String studentId;
@@ -41,7 +46,62 @@ class TutorStudentDetailScreen extends ConsumerWidget {
       );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TutorStudentDetailScreen> createState() =>
+      _TutorStudentDetailScreenState();
+}
+
+class _TutorStudentDetailScreenState
+    extends ConsumerState<TutorStudentDetailScreen>
+    with RouteAware {
+  late final AppLifecycleListener _lifecycle;
+  PageRoute<dynamic>? _route;
+
+  String get studentId => widget.studentId;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        // Phụ huynh có thể đã đồng ý ghi âm trong lúc app ở nền.
+        ref.invalidate(recorderStudentsProvider);
+        _reload();
+      },
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute && route != _route) {
+      if (_route != null) appRouteObserver.unsubscribe(this);
+      _route = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void dispose() {
+    appRouteObserver.unsubscribe(this);
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Quay về từ màn phía trên (báo cáo, phân tích, nhật ký…).
+  @override
+  void didPopNext() => _reload();
+
+  /// Các buổi, kỹ năng và dòng chờ xác nhận của học sinh này. Dữ liệu cũ vẫn
+  /// hiện trong lúc tải.
+  void _reload() {
+    ref
+      ..invalidate(recorderStudentLessonsProvider(studentId))
+      ..invalidate(pupilSkillsProvider(studentId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final students =
         ref.watch(recorderStudentsProvider).valueOrNull ?? const [];
     RecorderStudentDto? s;
