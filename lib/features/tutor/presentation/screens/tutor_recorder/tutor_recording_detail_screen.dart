@@ -85,6 +85,10 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
   /// refresh): the analysis tab reloads Topi and the skill review.
   int _topiGen = 0;
 
+  /// The waiting line to scroll to, once: not again after another tab or a
+  /// refresh.
+  late String? _rowId = widget.args.skillRowId;
+
   static bool _isProcessing(AppRecordingStatusDto s) =>
       s.isAiRunning || s.status == 'processing';
 
@@ -118,6 +122,7 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
       }
       setState(() {
         if (refresh || done) _topiGen++;
+        if (refresh) _rowId = null;
         _s = s;
         _error = null;
         _tab ??=
@@ -130,6 +135,11 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
       if (mounted) setState(() => _error = e);
     }
   }
+
+  void _go(int tab) => setState(() {
+    if (tab != _tab) _rowId = null;
+    _tab = tab;
+  });
 
   bool _retrying = false;
 
@@ -249,19 +259,19 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                         _TabPill(
                           label: 'Phân tích',
                           selected: _tab == 0,
-                          onTap: () => setState(() => _tab = 0),
+                          onTap: () => _go(0),
                         ),
                         const SizedBox(width: 22),
                         _TabPill(
                           label: 'Tóm tắt buổi',
                           selected: _tab == 1,
-                          onTap: () => setState(() => _tab = 1),
+                          onTap: () => _go(1),
                         ),
                         const SizedBox(width: 22),
                         _TabPill(
                           label: 'Báo cáo',
                           selected: _tab == 2,
-                          onTap: () => setState(() => _tab = 2),
+                          onTap: () => _go(2),
                         ),
                       ],
                     ),
@@ -276,7 +286,9 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                         status: s,
                         name: name,
                         topiGen: _topiGen,
-                        skillRowId: widget.args.skillRowId,
+                        skillRowId: _rowId,
+                        // The report tab counts the lines that still wait.
+                        onReviewed: _load,
                       ),
                       1 => _MinutesTab(status: s),
                       _ => _ReportTab(
@@ -672,12 +684,14 @@ class _AnalysisTab extends ConsumerWidget {
     required this.name,
     this.topiGen = 0,
     this.skillRowId,
+    this.onReviewed,
   });
 
   final AppRecordingStatusDto status;
   final String name;
   final int topiGen;
   final String? skillRowId;
+  final VoidCallback? onReviewed;
 
   static Widget _icon(IconData icon, Color color) => Padding(
     padding: const EdgeInsets.only(top: 2),
@@ -736,6 +750,7 @@ class _AnalysisTab extends ConsumerWidget {
           lessonId: s.recordingId,
           grade: s.grade,
           scrollToId: skillRowId,
+          onReviewed: onReviewed,
         ),
         _NextLessonAdvice(lessonId: s.recordingId, teaching: teaching),
         // Kế hoạch buổi sau của Topi (kiểm tra đầu buổi, bài luyện); tự ẩn khi chưa có.

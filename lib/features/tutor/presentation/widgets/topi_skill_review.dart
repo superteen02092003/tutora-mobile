@@ -33,6 +33,7 @@ class TopiSkillReviewSection extends ConsumerStatefulWidget {
     required this.lessonId,
     this.grade,
     this.scrollToId,
+    this.onReviewed,
     this.padding = const EdgeInsets.only(top: 22),
     super.key,
   });
@@ -42,6 +43,9 @@ class TopiSkillReviewSection extends ConsumerStatefulWidget {
 
   /// Dòng cần cuộn tới khi tải xong (một lần).
   final String? scrollToId;
+
+  /// A verdict was saved: the lesson has another number of waiting lines.
+  final VoidCallback? onReviewed;
   final EdgeInsets padding;
 
   @override
@@ -119,6 +123,7 @@ class _TopiSkillReviewSectionState
       ref
         ..invalidate(lessonTopiProvider(widget.lessonId))
         ..invalidate(pupilSkillsProvider);
+      widget.onReviewed?.call();
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context)

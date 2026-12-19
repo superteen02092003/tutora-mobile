@@ -17,7 +17,7 @@ import 'package:tutora/features/tutor/presentation/screens/tutor_students/tutor_
 class _Status extends AppRecordingDatasource {
   _Status(this.pending) : super(Dio());
 
-  final int? pending;
+  int? pending;
 
   @override
   Future<AppRecordingStatusDto> status(String recordingId) async =>
@@ -32,7 +32,20 @@ class _Status extends AppRecordingDatasource {
 }
 
 class _Review extends TopiDatasource {
-  _Review() : super(Dio());
+  _Review([this.status]) : super(Dio());
+
+  final _Status? status;
+
+  @override
+  Future<List<SkillReviewItem>> reviewSkill(
+    String eventId, {
+    required String verdict,
+    String? reason,
+    String? correctedNode,
+  }) async {
+    status?.pending = (status?.pending ?? 1) - 1;
+    return getSkillReview('l1');
+  }
 
   @override
   Future<List<SkillReviewItem>> getSkillReview(String lessonId) async => [
@@ -182,11 +195,12 @@ void main() {
     tester.view.physicalSize = const Size(1080, 1800);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    final status = _Status(pending);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          appRecordingDatasourceProvider.overrideWithValue(_Status(pending)),
-          topiDatasourceProvider.overrideWithValue(_Review()),
+          appRecordingDatasourceProvider.overrideWithValue(status),
+          topiDatasourceProvider.overrideWithValue(_Review(status)),
           topiFlagsProvider.overrideWith(
             (_) async => const TopiFlags(skills: true),
           ),
@@ -229,5 +243,27 @@ void main() {
       pending: 0,
     );
     expect(find.textContaining('chưa chốt'), findsNothing);
+  });
+
+  testWidgets('a line marked: the report tab counts again', (tester) async {
+    await detail(
+      tester,
+      const RecordingDetailArgs(
+        recordingId: 'l1',
+        initialTab: 0,
+        skillRowId: 'r15',
+      ),
+      pending: 2,
+    );
+    await tester.tap(find.text('Đúng').hitTestable().first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Báo cáo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Còn 1 dòng chưa chốt.'), findsOneWidget);
+
+    // Back on the analysis: it starts at the top, no second scroll.
+    await tester.tap(find.text('Phân tích'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skill 15').hitTestable(), findsNothing);
   });
 }
