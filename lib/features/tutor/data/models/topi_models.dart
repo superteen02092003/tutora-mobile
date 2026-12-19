@@ -119,6 +119,7 @@ class TopiGap {
     this.seenInLessons,
     this.level,
     this.nameOpen = false,
+    this.nodes = const [],
     this.moments = const [],
   });
 
@@ -132,6 +133,10 @@ class TopiGap {
     seenInLessons: _int(j, 'seen_in_lessons'),
     level: TopiLevel.parse(_str(j, 'level')),
     nameOpen: _list(_get(j, 'names')).length > 1,
+    nodes: {
+      ?_str(j, 'node'),
+      for (final n in _list(_get(j, 'names'))) ?_str(n, 'node'),
+    }.toList(),
     moments: [
       for (final m in _list(_get(j, 'moments'))) ?_clockSeconds(_str(m, 't')),
     ],
@@ -152,6 +157,9 @@ class TopiGap {
 
   /// Các lần đọc cùng thấy em vướng nhưng gọi tên kỹ năng khác nhau (`names`): tiêu đề đã ghi hai khả năng.
   final bool nameOpen;
+
+  /// Mã của mọi kỹ năng lỗ hổng này có thể là (`node` và `names`).
+  final List<String> nodes;
 
   /// Giây của từng lúc em vướng, tính từ đầu buổi.
   final List<int> moments;
@@ -566,4 +574,13 @@ class TopiPupilSkills {
   final int? _pendingCount;
 
   int get pendingCount => _pendingCount ?? pending.length;
+
+  /// Lỗ hổng trong kế hoạch của buổi [lessonId] đã được gia sư bấm "Đúng" chưa
+  /// (quyết định 2026-12-18): kỹ năng đã có mức và dòng của nó ở buổi đó không
+  /// còn chờ. Lỗ hổng có hai tên: một trong hai là đủ.
+  bool counts(TopiGap gap, String lessonId) => gap.nodes.any(
+    (n) =>
+        skills.any((s) => s.node == n) &&
+        !pending.any((r) => r.lessonId == lessonId && r.node == n),
+  );
 }

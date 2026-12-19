@@ -787,6 +787,7 @@ class TopiBeforeLessonEntry extends ConsumerWidget {
     required this.args,
     this.padding = EdgeInsets.zero,
     this.levelOf,
+    this.gaps,
     super.key,
   });
 
@@ -797,6 +798,10 @@ class TopiBeforeLessonEntry extends ConsumerWidget {
   /// đó (ô "Kỹ năng tìm thấy trong buổi"), không có thì mức trong kế hoạch.
   final TopiLevel? Function(TopiGap gap)? levelOf;
 
+  /// Các lỗ hổng được nêu trên thẻ; mặc định là mọi lỗ hổng trong kế hoạch.
+  /// Hồ sơ học sinh chỉ đưa vào các lỗ hổng đã bấm "Đúng".
+  final List<TopiGap>? gaps;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(topiFlagsNowProvider).plan) return const SizedBox.shrink();
@@ -804,11 +809,12 @@ class TopiBeforeLessonEntry extends ConsumerWidget {
     final plan = topi?.plan;
     if (plan == null || plan.isEmpty) return const SizedBox.shrink();
 
+    final named = gaps ?? plan.gaps;
     TopiGap? focus;
-    for (final g in plan.gaps) {
+    for (final g in named) {
       if (g.role == 'focus') focus = g;
     }
-    focus ??= plan.gaps.firstOrNull;
+    focus ??= named.firstOrNull;
     final lessonSkills = topi?.skills?.items ?? const <TopiSkillItem>[];
     final level = focus == null
         ? null

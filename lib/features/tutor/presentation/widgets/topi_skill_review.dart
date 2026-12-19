@@ -32,12 +32,16 @@ class TopiSkillReviewSection extends ConsumerStatefulWidget {
   const TopiSkillReviewSection({
     required this.lessonId,
     this.grade,
+    this.scrollToId,
     this.padding = const EdgeInsets.only(top: 22),
     super.key,
   });
 
   final String lessonId;
   final int? grade;
+
+  /// Dòng cần cuộn tới khi tải xong (một lần).
+  final String? scrollToId;
   final EdgeInsets padding;
 
   @override
@@ -56,6 +60,22 @@ class _TopiSkillReviewSectionState
 
   bool _loading = false;
 
+  final GlobalKey _targetKey = GlobalKey();
+
+  void _scrollToTarget() {
+    final id = widget.scrollToId;
+    if (id == null || !(_items?.any((i) => i.id == id) ?? false)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _targetKey.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.1,
+        duration: const Duration(milliseconds: 300),
+      );
+    });
+  }
+
   Future<void> _load() async {
     if (_loading) return;
     _loading = true;
@@ -63,7 +83,10 @@ class _TopiSkillReviewSectionState
       final items = await ref
           .read(topiDatasourceProvider)
           .getSkillReview(widget.lessonId);
-      if (mounted) setState(() => _items = items);
+      if (mounted) {
+        setState(() => _items = items);
+        _scrollToTarget();
+      }
     } on Object {
       if (mounted) setState(() => _items = const []);
     }
@@ -204,6 +227,7 @@ class _TopiSkillReviewSectionState
     final asking = _asking.contains(it.id);
     final picking = _picking.contains(it.id);
     return Container(
+      key: it.id == widget.scrollToId ? _targetKey : null,
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.only(top: 12),
       decoration: const BoxDecoration(

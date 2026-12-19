@@ -264,6 +264,7 @@ class _TutorStudentDetailScreenState
                                         recordingId: row.lessonId,
                                         studentName: student.fullName,
                                         initialTab: 0,
+                                        skillRowId: row.rowId,
                                       ),
                                     ),
                               ),
@@ -579,6 +580,9 @@ int _dots(TopiLevel l) => switch (l) {
 /// "Cần luyện tập" (V57-Pupil): thẻ sage dẫn sang Chuẩn bị buổi học, rồi các
 /// kỹ năng tiếp theo (mức bằng chữ cạnh chấm), rồi "Ôn lại để lên Vững".
 /// Ẩn cả khối khi cờ `plan` tắt hoặc buổi gần nhất chưa có kế hoạch.
+/// Chỉ nêu lỗ hổng gia sư đã bấm "Đúng" (quyết định 2026-12-18, Khanh
+/// 2026-12-19); lỗ hổng chưa chốt nằm ở "Chờ bạn xác nhận". Chưa có lỗ hổng
+/// nào được chốt: chỉ còn thẻ dẫn sang Chuẩn bị buổi học.
 class _GapsBlock extends ConsumerWidget {
   const _GapsBlock({
     required this.args,
@@ -605,11 +609,17 @@ class _GapsBlock extends ConsumerWidget {
       _ => 2,
     };
     // Mọi kỹ năng cần luyện (kể cả "chỉ theo dõi"), đánh số liên tục.
-    final shown = [...plan.gaps]..sort((a, b) => rank(a).compareTo(rank(b)));
+    final pupil =
+        ref.watch(pupilSkillsProvider(studentId)).valueOrNull ??
+        TopiPupilSkills.none;
+    // Cờ `skills` tắt thì gia sư không có chỗ bấm "Đúng": giữ như trước.
+    final canConfirm = ref.watch(topiFlagsNowProvider).skills;
+    final shown = [
+      for (final g in plan.gaps)
+        if (!canConfirm || pupil.counts(g, args.lessonId)) g,
+    ]..sort((a, b) => rank(a).compareTo(rank(b)));
     // A2 (Michael 16/11): cùng một kỹ năng thì cùng một mức với thẻ kỹ năng.
-    final skills =
-        ref.watch(pupilSkillsProvider(studentId)).valueOrNull?.skills ??
-        const <TopiPupilSkill>[];
+    final skills = pupil.skills;
     TopiLevel? levelOf(TopiGap g) => gapLevel(g, skills);
     final from = planFrom;
 
@@ -617,12 +627,12 @@ class _GapsBlock extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionTitle(
-          plan.gaps.isEmpty
+          shown.isEmpty
               ? 'Chuẩn bị buổi tới'
               : 'Cần luyện tập · ${shown.length}',
         ),
         // A2: nói rõ danh sách này lấy từ đâu, khác thẻ kỹ năng ở trên.
-        if (plan.gaps.isNotEmpty && from != null)
+        if (shown.isNotEmpty && from != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               TutorSurface.gutter,
@@ -645,7 +655,11 @@ class _GapsBlock extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TopiBeforeLessonEntry(args: args, levelOf: levelOf),
+              TopiBeforeLessonEntry(
+                args: args,
+                levelOf: levelOf,
+                gaps: shown,
+              ),
               for (var i = 1; i < shown.length; i++)
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 13),
@@ -719,9 +733,7 @@ class _BottomBar extends StatelessWidget {
       _ => 'Chưa có đồng ý ghi âm',
     };
     final ok = student.parentConfirmed;
-    final note = ok
-        ? consent
-        : '$consent · chưa ghi âm được';
+    final note = ok ? consent : '$consent · chưa ghi âm được';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         TutorSurface.gutter,

@@ -26,6 +26,7 @@ class RecordingDetailArgs {
     required this.recordingId,
     this.studentName = '',
     this.initialTab,
+    this.skillRowId,
   });
 
   final String recordingId;
@@ -34,6 +35,9 @@ class RecordingDetailArgs {
   /// 0 = Phân tích của Topi, 1 = Tóm tắt buổi, 2 = Báo cáo. Trống: buổi chưa gửi
   /// mở tab Báo cáo (còn việc phải làm), buổi đã gửi mở tab Phân tích.
   final int? initialTab;
+
+  /// Dòng kỹ năng cần cuộn tới ở tab Phân tích (chạm từ "Chờ bạn xác nhận").
+  final String? skillRowId;
 }
 
 String _hm(DateTime d) =>
@@ -272,6 +276,7 @@ class _State extends ConsumerState<TutorRecordingDetailScreen> {
                         status: s,
                         name: name,
                         topiGen: _topiGen,
+                        skillRowId: widget.args.skillRowId,
                       ),
                       1 => _MinutesTab(status: s),
                       _ => _ReportTab(
@@ -561,6 +566,7 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
     final processing = s.isAiRunning || s.status == 'processing';
     final failedEmpty = s.isFailed && (s.lessonContent ?? '').isEmpty;
     final editable = !s.isSent && (s.isAwaitingApproval || s.isFailed);
+    final pending = s.skillsPending ?? 0;
     final sections = [
       ('Nội dung buổi học', _pick(s.zaloContent, s.lessonContent)),
       ('Bài về nhà', _pick(s.zaloHomework, s.homework)),
@@ -626,6 +632,16 @@ class _ReportTabState extends ConsumerState<_ReportTab> {
         40,
       ),
       children: [
+        // Kỹ năng chỉ được tính khi gia sư bấm "Đúng" (2026-12-18); gửi báo
+        // cáo không chốt các dòng.
+        if (editable && !processing && pending > 0) ...[
+          Text(
+            'Còn $pending dòng chưa chốt. Kỹ năng Topi tìm thấy chỉ được tính '
+            'khi bạn bấm "Đúng" ở tab Phân tích.',
+            style: TutorType.rowSub(color: TutorColors.warning),
+          ),
+          const SizedBox(height: 12),
+        ],
         card,
         if (s.isFailed && !s.isSent && s.partCount > 0 && s.canRetry) ...[
           const SizedBox(height: 14),
@@ -655,11 +671,13 @@ class _AnalysisTab extends ConsumerWidget {
     required this.status,
     required this.name,
     this.topiGen = 0,
+    this.skillRowId,
   });
 
   final AppRecordingStatusDto status;
   final String name;
   final int topiGen;
+  final String? skillRowId;
 
   static Widget _icon(IconData icon, Color color) => Padding(
     padding: const EdgeInsets.only(top: 2),
@@ -717,6 +735,7 @@ class _AnalysisTab extends ConsumerWidget {
           key: ValueKey('skills-${s.recordingId}-$topiGen'),
           lessonId: s.recordingId,
           grade: s.grade,
+          scrollToId: skillRowId,
         ),
         _NextLessonAdvice(lessonId: s.recordingId, teaching: teaching),
         // Kế hoạch buổi sau của Topi (kiểm tra đầu buổi, bài luyện); tự ẩn khi chưa có.
